@@ -51,12 +51,106 @@ Dualingo|Feid, Alvaro Diaz|168
 COACHELLA|Juseph|199
 SE COMENTA|Nickzzy, MARCE, Dlomalo|180
 Brujería y Tarot|Xiyo, Fernandezz, Kristina, Pipo Beatz|193` };
+// Álbumes y EP de Alleh, La Pantera y Lucho RK que no estaban ya en la lista. Se añaden una sola vez.
+const ALBUMES = `uno+1|Alleh|170
+Monalisa|Alleh|155
+princesa <3|Alleh|175
+por ahora|Alleh|163
+angelical|Alleh|158
+solo por hoy|Alleh|203
+confundida?|Alleh|177
+DesOrden|Alleh|156
+FANTÁSTICO (se siente bien)|Alleh|155
+amoureux|Alleh|133
+BISOHTIK (en tu voz)|Alleh|174
+carita linda ;)|Alleh|210
+desaparecer|Alleh|180
+la ciudad|Alleh, Yorghaki, Gus|201
+la radio|Alleh, Yorghaki|201
+deja vu|Alleh, Yorghaki|142
+ultravioleta|Alleh, Yorghaki|171
+me late|Alleh, Yorghaki|180
+suéltate|Alleh, Yorghaki|108
+eros|Alleh, Yorghaki|172
+el ingeniero|Alleh, Yorghaki|146
+capaz (merengueton)|Alleh, Yorghaki|173
+una noche|Alleh, Yorghaki|177
+la culpa (track 11)|Alleh, Yorghaki|165
+tranqui, te puedes enamorar|Alleh, Yorghaki|166
+LA FORMULA|Alleh, Yorghaki|98
+EN TU MIRADAaaaa|Alleh, Yorghaki|158
+UN DIA|Alleh|173
+DALE|Alleh|167
+AKI|Yorghaki, Neomai|156
+RUN AWAY|La Pantera|157
+TOO|La Pantera|166
+TONY STARK|La Pantera, ALEA|158
+NO se XQ|La Pantera|76
+SHIPEO|La Pantera|118
+PREGUNTAS|La Pantera|117
+ESPECIAL BB|La Pantera|102
+BALENCIAGA|La Pantera|172
+TANTO POR HACER|La Pantera, Nach, SFDK|202
+ASHE|La Pantera|156
+PINKY PROMISE|La Pantera|122
+2030|La Pantera|122
+NO ES MI VIDA REAL|La Pantera|129
+NOWADAYS|La Pantera, Hecky|181
+CALIFORNIA|La Pantera|146
+VERANO - INVIERNO|La Pantera, Lucho RK, Raul Clyde|252
+WONDERFUL WEEKS|La Pantera|156
+RECUERDOS AL PERRO|La Pantera|153
+ME ARREPENTÍ|La Pantera, EL IMA|186
+AMORTAL|La Pantera|167
+MORE MONEY MORE FEELINGS|La Pantera|158
+VICIO|La Pantera, Soge Culebra|190
+HOME IS HOME|La Pantera, Maikel Delacalle|196
+GODLAND|La Pantera|150
+Nadie Never|La Pantera|137
+2 Toxicoz :(|La Pantera|134
+TOTY|La Pantera|169
+Edificios y 0 Presos|La Pantera|151
+ONDE MI|La Pantera|163
+MI CARRERA ES MIA|La Pantera|133
+TOCO TOCA|Lucho RK|161
+LOLA|Lucho RK|185
+AHORA NO|Lucho RK|146
+SORDO DE UN PIE - interludio|Lucho RK|125
+RESACA EMOCIONAL|Lucho RK, Daniela Garsal|196
+FACE ID|Lucho RK|153
+SENTADILLA|Lucho RK, Sech|182
+SINTIGO|Lucho RK|181
+QUERIDO TIEMPO|Lucho RK|229
+X SI MUERO JOVEN - bonus track|Lucho RK|154
+BANE|Lucho RK, La Pantera|187
+SOÑASTE CON UN DRACO|Lucho RK, La Pantera|201
+LIP SYNC|Lucho RK, La Pantera|165
+TU CANCION|Lucho RK, La Pantera|168
+TOCATE SOLA|Lucho RK, La Pantera|175
+PINKY PROMISE 2|La Pantera, Lucho RK, Pana YMB|181
+INESTABLE|Lucho RK, La Pantera|155
+BIG CHECKS|Lucho RK|64
+La otra de Juacko|Lucho RK, Juacko|165
+AIAIAI|Lucho RK|131
+Caramelo|Lucho RK|129
+Cosquilleo|Lucho RK, Juacko|149
+UN AÑITO MÁS|Lucho RK, AFTERMUSIC|157
+Manley|Lucho RK, Nake|148
+Esos Ojitos|Lucho RK, Botlok|181
+AQUÍ ESTOY|Lucho RK, D3llano|158`;
 const aDatos = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(b); });
-export async function ponLista() {
+const pistasDe = temas => [...new Set(temas.split('\n').map(x => { const [t, a, d] = x.split('|'); return cancion(t, a, '', +d); }))];
+export async function ponLista() { const a = await creaLista(), b = ponAlbumes(); return a || b; }
+function ponAlbumes() {
+  const p = lista(PANTERA.id), marca = 'lista:albumes26'; if (!p || localStorage.getItem(marca)) return false;
+  for (const id of pistasDe(ALBUMES)) if (!p.tracks.includes(id)) p.tracks.push(id);
+  localStorage.setItem(marca, '1'); guardar(); return true;
+}
+async function creaLista() {
   const L = PANTERA, marca = 'lista:' + L.id; if (localStorage.getItem(marca) || lista(L.id)) return false;
   const r = await fetch(L.cover); if (!r.ok) return false;
   const cover = await aDatos(await r.blob()); // dentro de la lista, para que viaje en las copias
-  const tracks = [...new Set(L.temas.split('\n').map(x => { const [t, a, d] = x.split('|'); return cancion(t, a, '', +d); }))];
+  const tracks = pistasDe(L.temas);
   S.playlists.unshift({ id: L.id, name: L.name, desc: L.desc, cover, folder: '', tracks, at: Date.now() });
   localStorage.setItem(marca, '1'); guardar(); return true;
 }
