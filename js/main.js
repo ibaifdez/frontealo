@@ -1,4 +1,4 @@
-import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js';
+import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -31,7 +31,7 @@ const carta = c => { const k = cartas.push(c) - 1; const cu = `<div class="pw">$
   return `<div class="card">${c.href ? `<a href="${e(c.href)}">${cu}</div><b>${e(c.title)}</b><span>${e(c.sub)}</span></a>` : `<button class="abre" data-act="cartaplay" data-k="${k}">${cu}</div><b>${e(c.title)}</b><span>${e(c.sub)}</span></button>`}${c.play ? pl.replace('class="play"', 'class="play" style="bottom:52px;top:auto"') : ''}</div>`; };
 const deAlbum = a => ({ art: a.art, title: a.title, sub: a.artist, href: '#/disco/' + enc(a.id), play: async () => (await F.iaAlbum(a.id)).tracks });
 const deLista = p => ({ art: p.cover || D.pistas(p.tracks)[0]?.art, title: p.name, sub: nC(p.tracks.length), href: '#/lista/' + p.id, play: () => D.pistas(p.tracks) });
-const tira = cs => `<div class="tira">${cs.map(carta).join('')}</div>`, rejilla = cs => `<div class="grid">${cs.map(carta).join('')}</div>`;
+const tira = cs => `<div class="tira">${cs.map(carta).join('')}</div>${cs.length > 6 ? '<button class="btn vermas" data-act="vermas">Mostrar más</button>' : ''}`, rejilla = cs => `<div class="grid">${cs.map(carta).join('')}</div>`;
 const vacio = (t, p, b = '') => `<div class="vacio"><b>${t}</b><p>${p}</p>${b}</div>`;
 const CARGA = '<div class="cargando" role="status" aria-label="Cargando"></div>';
 const avisoClave = () => vacio('Falta tu clave de YouTube', 'Es gratuita y solo se configura una vez. Mientras tanto puedes pegar enlaces de YouTube en el buscador y escuchar la música libre.', '<a class="btn pri" href="#/ajustes" style="display:inline-block">Configurar clave</a>');
@@ -126,15 +126,18 @@ ${!c.n ? vacio('Aún no hay datos', 'Una canción cuenta cuando la escuchas 30 s
 ${an.n ? `<div class="resumen"><h2>Tu ${y} en FRONTEALO</h2><p>Has escuchado <b>${largo(an.s)}</b> de música.</p><p>Tu artista del año: <b>${e(an.a[0].k)}</b></p><p>Tu canción del año: <b>${e(an.t[0].x.title)}</b>, ${an.t[0].n} ${an.t[0].n === 1 ? 'vez' : 'veces'}</p><button class="btn" style="margin-top:12px" data-act="topanual">Escuchar tu top del año</button></div>` : ''}`;
 };
 V.ajustes = () => { view.innerHTML = `<div class="aj"><h1>Ajustes</h1>
+${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verificado<br><span id="sinc">${sinc()}</span></p><div class="fila"><button class="btn" data-act="sincronizar">Sincronizar ahora</button><button class="btn" data-act="salir">Cerrar sesión</button><button class="btn mal" data-act="borrarcuenta">Borrar cuenta</button></div><details><summary>Privacidad</summary><p>${C.PRIVACIDAD}</p></details></section>` : ''}
 <section><h2>Clave de YouTube</h2><p>${F.hayClave() ? 'Hay una clave guardada en este dispositivo.' : 'Hace falta para buscar en YouTube. Es gratis.'}</p>
-<ol><li>Entra en <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> con tu cuenta y crea un proyecto.</li><li>Abre <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> y pulsa «Habilitar».</li><li>En <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credenciales</a>, crea una «Clave de API».</li><li>Limítala a «YouTube Data API v3» y al sitio web <kbd>${e(location.origin)}/*</kbd>.</li><li>Cópiala y pégala aquí.</li></ol>
+<ol class="pasos"><li>Abre esta página con tu cuenta de Google, ponle un nombre al proyecto (por ejemplo, Frontealo) y pulsa «Crear».${copia('https://console.cloud.google.com/projectcreate', 1)}</li><li>Abre esta otra, comprueba que arriba sale tu proyecto y pulsa «Habilitar».${copia('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 1)}</li><li>Abre «Credenciales», pulsa «Crear credenciales» y elige «Clave de API».${copia('https://console.cloud.google.com/apis/credentials', 1)}</li><li>En las restricciones de la clave, elige «Sitios web» y añade estas dos direcciones:${copia('https://ibaifdez.github.io/*')}${copia('http://localhost:5173/*')}</li><li>En «Restricciones de API», marca solo esta y guarda:${copia('YouTube Data API v3')}</li><li>Copia la clave que te da Google (empieza por «AIza») y pégala aquí abajo. Puede tardar unos minutos en funcionar.</li></ol>
 <form data-form="clave" class="busca"><input type="password" name="k" autocomplete="off" aria-label="Clave de API de YouTube" placeholder="${F.hayClave() ? 'Pega otra para cambiarla' : 'Pega aquí tu clave'}"><button class="btn pri">Guardar</button></form>${F.hayClave() ? '<button class="btn mal" data-act="quitarclave">Quitar clave</button>' : ''}</section>
 <section><h2>País de los éxitos</h2><select id="region" aria-label="País">${[['ES', 'España'], ['MX', 'México'], ['AR', 'Argentina'], ['CO', 'Colombia'], ['CL', 'Chile'], ['PE', 'Perú'], ['US', 'Estados Unidos'], ['GB', 'Reino Unido'], ['FR', 'Francia'], ['IT', 'Italia']].map(([k, n]) => `<option value="${k}" ${S.settings.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select></section>
-<section><h2>Copia de seguridad</h2><p>Pasa tus listas, me gusta y estadísticas a otro dispositivo. Al importar se suman a lo que ya tengas. La clave de YouTube no se incluye.</p><div class="fila"><button class="btn" data-act="exportar">Exportar copia</button><button class="btn" data-act="importar">Importar copia</button></div></section>
+<section><h2>Copia de seguridad</h2><p>${C.usuario ? 'Tu cuenta ya se sincroniza sola; esto es una copia extra en un archivo.' : 'Pasa tus listas, me gusta y estadísticas a otro dispositivo.'} Al importar se suman a lo que ya tengas. La clave de YouTube no se incluye.</p><div class="fila"><button class="btn" data-act="exportar">Exportar copia</button><button class="btn" data-act="importar">Importar copia</button></div></section>
 <section><h2>Instalar</h2><p>En el PC, usa el icono de instalar de la barra de direcciones. En Android, menú del navegador e «Instalar aplicación». En iPhone, Compartir y «Añadir a pantalla de inicio».</p></section>
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Borrar todo</h2><p>Elimina de este dispositivo tus listas, me gusta, estadísticas y clave.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
+<section><h2>Borrar todo</h2><p>Elimina tus listas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
+const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
+const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
 const ATAJOS = [['Espacio', 'reproducir'], ['← →', '10 segundos'], ['Mayús + ← →', 'cambiar canción'], ['↑ ↓', 'volumen'], ['M', 'silencio'], ['L', 'me gusta'], ['S', 'aleatorio'], ['R', 'repetir'], ['/', 'buscar']];
 
 // ---------- navegación
@@ -210,6 +213,11 @@ const A = {
   expandir: () => { if (R.actual()) { $('#stage').classList.add('exp'); dibuja(); } }, contraer: () => $('#stage').classList.remove('exp'), addactual: () => anadirA([R.actual()]),
   timer: () => dialogo('Apagar la música', [15, 30, 45, 60, 90].map(m => `<button type="button" class="op" data-act="ptimer" data-m="${m}">En ${m} minutos</button>`).join('') + '<button type="button" class="op" data-act="ptimer" data-m="fin">Al acabar esta canción</button>' + (P.timer ? '<button type="button" class="op" data-act="qtimer">Quitar temporizador</button>' : '')),
   ptimer: b => { R.ponerTimer(b.dataset.m === 'fin' ? 'fin' : +b.dataset.m); extra(); dlg.close(); }, qtimer: () => { R.quitarTimer(); dlg.close(); },
+  vermas: b => { b.previousElementSibling.classList.add('toda'); b.remove(); },
+  sincronizar: () => C.sincronizar(),
+  salir: async b => { b.disabled = true; b.textContent = 'Guardando…'; if (!await C.salir()) { b.disabled = false; b.textContent = 'Cerrar sesión'; confirma('No se han podido guardar los últimos cambios', 'Si sales ahora, se perderá lo que aún no se ha sincronizado.', 'Salir igualmente', () => C.salir(true)); } },
+  borrarcuenta: () => dialogo('¿Borrar tu cuenta?', '<p class="mu">Se eliminan tu cuenta, tus listas y tus estadísticas en todos los dispositivos. No se puede deshacer.</p><label for="d-k">Escribe tu contraseña</label><input id="d-k" type="password" name="k" autocomplete="current-password">', 'Borrar cuenta', async d => { try { R.pausar(); await C.borrarCuenta(d.k); } catch (x) { toast(x.message); } }, true),
+  copiar: async b => { const i = b.parentElement.querySelector('input'); i.select(); i.setSelectionRange(0, 999); let ok; try { await navigator.clipboard.writeText(i.value); ok = true; } catch { ok = document.execCommand('copy'); } b.textContent = ok ? 'Copiado ✓' : 'Copiar'; toast(ok ? 'Copiado' : 'Mantén pulsado el texto para copiarlo'); setTimeout(() => { b.textContent = 'Copiar'; }, 2000); },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
   fuente: b => { fuente = b.dataset.f; const v = $('#q').value.trim(); irBuscar(v); }, periodo: b => { periodo = b.dataset.p; repinta(); },
   masgen: async b => { b.disabled = true; try { const p = +b.dataset.p, as = await F.iaGenero(b.dataset.g, p); $('#res .grid')?.insertAdjacentHTML('beforeend', as.map(x => carta(deAlbum(x))).join('')); b.dataset.p = p + 1; b.disabled = false; if (!as.length) b.remove(); } catch (x) { b.disabled = false; toast(x.message); } },
@@ -227,7 +235,7 @@ const A = {
   quitarclave: () => { D.clave.set(''); pinta(); toast('Clave eliminada'); },
   exportar: () => { const u = URL.createObjectURL(new Blob([D.exportar()], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `frontealo-copia-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); },
   importar: async () => { const f = await pideArchivo('.json,application/json'); if (!f) return; try { await D.importar(await f.text()); toast('Copia importada'); location.hash = '#/biblioteca'; } catch (x) { toast(x instanceof SyntaxError ? 'Ese archivo no es una copia de FRONTEALO' : x.message); } },
-  borrartodo: () => confirma('¿Borrar todos tus datos?', 'No se puede deshacer. Exporta antes una copia si quieres conservarlos.', 'Borrar todo', async () => { R.pausar(); await D.borrarTodo(); location.hash = '#/'; location.reload(); }),
+  borrartodo: () => confirma('¿Borrar todos tus datos?', 'No se puede deshacer. Exporta antes una copia si quieres conservarlos.', 'Borrar todo', async () => { R.pausar(); await D.borrarTodo(); if (C.usuario) await C.sincronizar(); location.hash = '#/'; location.reload(); }),
   'm-sig': () => { R.encolar([mt.t], true); toast('Sonará a continuación'); }, 'm-cola': () => { R.encolar([mt.t]); toast('Añadida a la cola'); }, 'm-lista': () => anadirA([mt.t]), 'm-disco': () => { location.hash = '#/disco/' + enc(mt.t.albumId); },
   'm-quita': () => { const p = D.lista(mt.ctx.lista); p.tracks = p.tracks.filter(x => x !== mt.t.id); D.guardar(); repinta(); }, 'm-sube': () => mueve(-1), 'm-baja': () => mueve(1),
   'm-copia': async () => { const t = mt.t; try { await navigator.clipboard.writeText(t.id.startsWith('yt:') ? 'https://www.youtube.com/watch?v=' + t.id.slice(3) : 'https://archive.org/details/' + enc(t.albumId)); toast('Enlace copiado'); } catch { toast('El navegador no deja copiar'); } }
@@ -243,13 +251,16 @@ document.addEventListener('submit', ev => { const f = ev.target, k = f.dataset.f
 document.addEventListener('input', ev => { if (ev.target.id === 'vol') R.volumen(+ev.target.value); if (ev.target.id === 'seek') R.irA(ev.target.value / 1000 * P.dur); if (ev.target.id === 'region') { S.settings.region = ev.target.value; D.guardar(); } });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') { cierraMenu(); $('#stage').classList.remove('exp'); }
-  if (dlg.open || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches('input,textarea,select')) return;
+  if (document.body.classList.contains('cerrado') || dlg.open || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches('input,textarea,select')) return;
   const k = ev.key.toLowerCase(); if (k === ' ' && ev.target.closest('button,a,summary')) return;
   const f = { ' ': () => R.alternar(), arrowright: () => ev.shiftKey ? R.siguiente() : R.irA(P.time + 10), arrowleft: () => ev.shiftKey ? R.anterior() : R.irA(P.time - 10), arrowup: () => { R.volumen(Math.min(1, S.settings.volume + .05)); extra(); }, arrowdown: () => { R.volumen(Math.max(0, S.settings.volume - .05)); extra(); }, m: A.silencio, l: A.gustaactual, s: () => R.aleatorio(), r: () => R.repetir(), '/': () => { location.hash = '#/buscar'; setTimeout(() => $('#q')?.focus(), 50); } }[k];
   if (f) { ev.preventDefault(); f(); }
 });
 
 D.alFallar(() => toast('No se han podido guardar los cambios en este dispositivo'));
-try { await D.cargar(); } catch { toast('Este navegador no permite guardar datos'); }
-D.alCambiarFuera(repinta); escena(); pinta(); F.refrescarYT().catch(() => {});
+const uid = await C.iniciar();
+try { await D.abrir(uid); } catch { toast('Este navegador no permite guardar datos'); }
+C.abrirPuerta(); D.alCambiarFuera(repinta); escena(); pinta();
+C.empezarSync(q => { if (q === 'sync') { const s = $('#sinc'); if (s) s.textContent = sinc(); } else if (!dlg.open && !document.activeElement?.matches('input')) { repinta(); cola(); controles(); } }, () => R.Q().items.map(x => x.id));
+ F.refrescarYT().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

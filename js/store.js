@@ -1,5 +1,6 @@
 // Datos del usuario: se guardan solo en este dispositivo (IndexedDB).
-const DB = 'frontealo', KEY = 'estado';
+const DB = 'frontealo'; let KEY = 'estado', KYT = 'yt_key';
+export let base = { rev: 0, datos: null };
 const vacio = () => ({ v: 1, tracks: {}, likes: [], playlists: [], folders: [], albums: [], history: [],
   settings: { volume: 0.8, region: 'ES' }, queue: { items: [], idx: -1, shuffle: false, repeat: 'off' } });
 export let S = vacio();
@@ -16,6 +17,24 @@ const tx = async (modo, f) => { const d = await db(); return new Promise((ok, ko
   t.oncomplete = () => ok(q.result); t.onerror = () => ko(t.error); }); };
 
 const canal = 'BroadcastChannel' in self ? new BroadcastChannel('frontealo') : null;
+// Con cuenta, cada persona tiene sus propios datos en el dispositivo.
+export async function abrir(uid) {
+  if (uid) {
+    KEY = 'estado:' + uid; KYT = 'yt_key:' + uid; base = await tx('readonly', s => s.get('base:' + uid)) || base;
+    // Lo guardado antes de existir las cuentas pasa a la primera cuenta que entra.
+    const viejo = await tx('readonly', s => s.get('estado'));
+    if (viejo && !await tx('readonly', s => s.get(KEY))) {
+      await tx('readwrite', s => { s.put(viejo, KEY); return s.delete('estado'); });
+      const k = localStorage.getItem('yt_key'); if (k) { localStorage.setItem(KYT, k); localStorage.removeItem('yt_key'); }
+    }
+  }
+  await cargar();
+}
+export const ponBase = b => { base = b; return tx('readwrite', s => s.put(b, KEY.replace('estado', 'base'))); };
+export async function olvidar() {
+  clearTimeout(pend); pend = null; clave.set(''); localStorage.removeItem('cache');
+  await tx('readwrite', s => { s.delete(KEY); return s.delete(KEY.replace('estado', 'base')); });
+}
 export async function cargar() {
   const d = await tx('readonly', s => s.get(KEY));
   const b = vacio();
@@ -23,19 +42,20 @@ export async function cargar() {
   navigator.storage?.persist?.();
 }
 export const alCambiarFuera = f => { if (canal) canal.onmessage = async () => { const q = S.queue; await cargar(); S.queue = q; f(); }; };
-let pend, falla = () => {};
+let pend, falla = () => {}, guardado = () => {};
+export const alGuardar = f => { guardado = f; };
 export const alFallar = f => { falla = f; };
 export async function guardarYa() {
   if (!pend) return; clearTimeout(pend); pend = null;
   try { await tx('readwrite', s => s.put(JSON.parse(JSON.stringify(S)), KEY)); canal?.postMessage(1); }
   catch (e) { falla(e); }
 }
-export const guardar = () => { clearTimeout(pend); pend = setTimeout(guardarYa, 300); };
+export const guardar = callado => { clearTimeout(pend); pend = setTimeout(guardarYa, 300); if (callado !== true) guardado(); };
 addEventListener('pagehide', guardarYa);
 document.addEventListener('visibilitychange', () => document.hidden && guardarYa());
 
 // La clave de YouTube va aparte para que nunca acabe en una copia exportada.
-export const clave = { get: () => localStorage.getItem('yt_key') || '', set: v => v ? localStorage.setItem('yt_key', v) : localStorage.removeItem('yt_key') };
+export const clave = { get: () => localStorage.getItem(KYT) || '', set: v => v ? localStorage.setItem(KYT, v) : localStorage.removeItem(KYT) };
 
 export const recordar = t => { S.tracks[t.id] = { ...S.tracks[t.id], ...t }; return S.tracks[t.id]; };
 export const pista = id => S.tracks[id];
@@ -77,6 +97,6 @@ export function importar(texto) {
   const ya = new Set(S.history.map(h => h.id + h.at));
   for (const h of arr(d.history)) if (h && S.tracks[h.id] && +h.at && !ya.has(h.id + h.at)) S.history.push({ id: h.id, at: +h.at, s: +h.s || 0 });
   S.history.sort((a, b) => a.at - b.at);
-  pend = 1; return guardarYa();
+  guardado(); pend = 1; return guardarYa();
 }
 export async function borrarTodo() { S = vacio(); clave.set(''); localStorage.removeItem('cache'); pend = 1; await guardarYa(); }

@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada persona solo ve lo suyo, y solo con el correo verificado.
+    function esSuya(uid) {
+      return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+    }
+    match /usuarios/{uid} {
+      allow read, write: if esSuya(uid);
+      match /partes/{p} { allow read, write: if esSuya(uid) && p.matches('^p[0-9]{1,2}$'); }
+    }
+  }
+}
