@@ -27,6 +27,7 @@ h1{font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-.02em;text-wr
 .t .tx{min-width:0;text-align:left}.t b,.t .tx span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t b{font-weight:550;font-size:14.5px}.t .tx span{color:var(--mu);font-size:13px}.t .tx a:hover{text-decoration:underline}
 .t time{color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}.t .fu{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
 .cab{display:flex;gap:24px;align-items:flex-end;margin-bottom:22px}.cab .port{width:190px;flex:none}.cab h1{margin:4px 0 8px;overflow-wrap:anywhere}.cab .fila{margin-top:16px}
+.cpor{position:relative;flex:none;padding:0;border:0;background:none;color:inherit;cursor:pointer}.cpor span{position:absolute;left:8px;bottom:8px;padding:4px 10px;border-radius:4px 12px 4px 12px;background:#000c;color:#fff;font-size:12px;font-weight:600}
 .busca{display:flex;gap:10px;margin:18px 0 14px}.busca input{flex:1;min-width:0}
 input[type=text],input[type=search],input[type=password],textarea,select{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:11px 15px;width:100%}select{width:auto}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button,.chip{padding:7px 14px;border-radius:var(--r);background:var(--s1);border:1px solid var(--line);color:var(--mu);font-size:13.5px;font-weight:600}.tabs button[aria-pressed=true]{color:var(--cy);border-color:var(--cy)}.chip:hover{color:var(--tx)}
