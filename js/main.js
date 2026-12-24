@@ -174,12 +174,18 @@ function cola() {
   const q = R.Q(), d = q.idx + 1, s = q.items.slice(d, d + 60);
   $('#cola').innerHTML = `<h2>A continuación ${s.length ? '<button class="peq mu" data-act="vaciar">Vaciar</button>' : ''}</h2>${s.length ? '<ul class="lista">' + s.map((x, i) => { const t = D.pista(x.id); if (!t) return ''; i += d; return `<li class="t"><button class="pt" data-act="saltar" data-i="${i}" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art || 'icons/marca.png')}" alt="" loading="lazy">${ic('play')}</button><div class="tx"><b>${e(t.title)}</b><span>${e(t.artist)}</span></div><span class="ops">${bi('subir', 'arr', 'Subir', null, `data-i="${i}"`)}${bi('bajar', 'aba', 'Bajar', null, `data-i="${i}"`)}${bi('quitarcola', 'x', 'Quitar de la cola', null, `data-i="${i}"`)}</span></li>`; }).join('') + '</ul>' : '<p class="mu peq" style="padding:0 8px">La cola está vacía.</p>'}`;
 }
+// YouTube solo permite reproducir con el vídeo a la vista: ocultarlo pausa y mostrarlo continúa.
+let oculto = false;
+function pestana() {
+  const y = !!R.actual()?.id.startsWith('yt:'), st = $('#stage'), b = $('#vidtab'); st.classList.toggle('esyt', y); st.classList.toggle('yt', y && !oculto);
+  b.innerHTML = ic(oculto ? 'arr' : 'aba') + (oculto ? 'Mostrar vídeo y seguir' : 'Ocultar vídeo y pausar'); b.setAttribute('aria-expanded', !oculto);
+}
 function escena() {
-  const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('yt', !!t?.id.startsWith('yt:'));
+  const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); oculto = false; pestana();
   $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); cola(); tiempo(); marcar();
 }
-R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'tiempo') tiempo(); else if (k === 'estado') { controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
+R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
 new ResizeObserver(dibuja).observe($('#onda'));
 
 // ---------- diálogos y menú
@@ -210,6 +216,7 @@ const A = {
   menu: (b, l) => { const c = ctxs[l.dataset.c]; menu(b, c.ts[l.dataset.i], c, +l.dataset.i); },
   cartaplay: async b => { const c = cartas[b.dataset.k]; try { const ts = await c.play(); ts.length ? R.tocar(ts, c.i || 0) : toast('Aquí no hay canciones todavía'); } catch (x) { toast(x.message); } },
   todo: () => { R.Q().shuffle = false; R.tocar(ctxs[0].ts); }, barajar: () => { const ts = ctxs[0].ts; R.Q().shuffle = true; R.tocar(ts, Math.floor(Math.random() * ts.length)); },
+  video: () => { oculto = !oculto; if (oculto) R.pausar(); pestana(); if (!oculto && !P.playing) R.alternar(); },
   alternar: () => R.alternar(), siguiente: () => R.siguiente(), anterior: () => R.anterior(), aleatorio: () => R.aleatorio(), repetir: () => R.repetir(), silencio: () => { R.silencio(); extra(); },
   saltar: b => R.saltarA(+b.dataset.i), subir: b => R.moverCola(+b.dataset.i, -1), bajar: b => R.moverCola(+b.dataset.i, 1), quitarcola: b => R.quitarCola(+b.dataset.i), vaciar: () => R.vaciarCola(),
   expandir: () => { if (R.actual()) { $('#stage').classList.add('exp'); dibuja(); } }, contraer: () => $('#stage').classList.remove('exp'), addactual: () => anadirA([R.actual()]),

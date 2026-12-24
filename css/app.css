@@ -88,3 +88,5 @@ input[type=email]{background:var(--s2);border:1px solid var(--line);border-radiu
  #stage:not(.exp).yt .ctl{grid-column:2;grid-row:2;align-self:start;justify-content:flex-start;gap:8px}
 }
 @media(max-width:1020px){#toast{bottom:auto;top:calc(14px + env(safe-area-inset-top));width:max-content}}
+#vidtab{display:none;align-items:center;justify-content:center;gap:6px;color:var(--mu);font-size:13px;font-weight:600;min-height:32px;flex:none}#vidtab svg{width:18px;height:18px}#vidtab:hover{color:var(--tx)}.esyt #vidtab{display:flex}
+@media(max-width:1020px){#stage.esyt:not(.exp){padding-top:0}#stage.esyt:not(.exp) #vidtab{grid-column:1/-1;grid-row:1}#stage:not(.exp).yt .media{grid-row:2/4}#stage:not(.exp).yt .info{grid-row:2}#stage:not(.exp).yt .ctl{grid-row:3}}
