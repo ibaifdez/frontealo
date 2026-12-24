@@ -35,11 +35,12 @@ async function busca(t) {
   const d = elige(t, (await pide('search', { q: `${a} ${tit}`.slice(0, 150), limit: 15 })).data || []); if (d) return d;
   // Con texto de más («Álbum | Canción») se prueba por trozos.
   for (const x of tit.split(/\s+-\s+/).length > 1 ? tit.split(/\s+-\s+/) : []) { const y = elige(t, (await pide('search', { q: `${a} ${x}`.slice(0, 150), limit: 15 })).data || []); if (y) return y; }
-  return null;
+  // En YouTube el canal puede no ser el artista («BeatCloud · La Pantera - ONDE MI»): se busca solo por el título.
+  return t.id.startsWith('yt:') ? elige(t, (await pide('search', { q: tit.slice(0, 150), limit: 15 })).data || []) : null;
 }
 const faltan = () => {
   const ids = [S.queue.items[S.queue.idx]?.id, ...S.playlists.flatMap(p => p.tracks), ...S.likes, ...S.queue.items.map(x => x.id), ...S.history.slice(-100).map(h => h.id)];
-  return pistas([...new Set(ids)]).filter(t => !t.id.startsWith('ia:') && !t.port && Date.now() - (t.busca || 0) > 3 * DIA);
+  return pistas([...new Set(ids)]).filter(t => !t.id.startsWith('ia:') && !t.port && Date.now() - (t.sinp || 0) > 3 * DIA);
 };
 let ocupada = false;
 // Busca las portadas que falten y avisa de cada una. Si no hay conexión, lo deja para la próxima.
@@ -48,7 +49,7 @@ export async function portadas(avisa) {
   try {
     for (const { id } of faltan()) {
       if (document.hidden) break; const t = pista(id); if (!t) continue; const d = await busca(t), x = pista(id); if (!x) continue;
-      if (d) { x.port = x.art = d.album.cover_medium; x.dz = d.artist.id; x.dal = d.album.id; if (!x.album) x.album = d.album.title || ''; avisa(x); n++; } else x.busca = Date.now();
+      if (d) { x.port = x.art = d.album.cover_medium; x.dz = d.artist.id; x.dal = d.album.id; if (!x.album) x.album = d.album.title || ''; avisa(x); n++; } else x.sinp = Date.now();
       guardar(true);
     }
   } catch { /* se reintenta después */ } finally { ocupada = false; if (n) guardar(); }
