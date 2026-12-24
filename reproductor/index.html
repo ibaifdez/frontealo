@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin"><!-- YouTube necesita saber desde qué web se reproduce -->
+<title>Mi lista de música</title>
+<style>
+:root{--s1:#0a0e10;--s2:#121a1e;--s3:#1c272d;--line:#1f2b31;--tx:#f2f8fa;--mu:#94a6ae;--cy:#00e5ff;--r:6px 18px 6px 18px;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:var(--tx);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+h1,h2,p{margin:0}h1{font-size:22px;line-height:1.25;overflow-wrap:anywhere}h2{font-size:17px}
+svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ll{fill:currentColor}
+.app{max-width:1160px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
+/* vídeo: siempre a la vista */
+.video{aspect-ratio:16/9;min-height:200px;width:100%;background:#000;border:1px solid var(--line)}.video iframe,#yt{width:100%;height:100%;border:0;display:block}
+.info{margin:18px 0 14px}.info p{color:var(--mu)}
+input[type=range]{width:100%;height:24px;margin:0;accent-color:var(--cy);cursor:pointer}
+.tiempos{display:flex;justify-content:space-between;color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}
+.mandos{display:flex;align-items:center;justify-content:center;gap:26px;margin:10px 0 18px}.mandos button{width:46px;height:46px;display:grid;place-items:center;border-radius:var(--r)}.mandos button:hover{background:var(--s2)}
+.mandos .gr{width:64px;height:64px;border-radius:12px 28px 12px 28px;background:var(--cy);color:#00161a}.mandos .gr:hover{background:#6ff0ff}.mandos .gr svg{width:30px;height:30px}
+.ajustes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;align-items:end}.ajustes label{display:block;color:var(--mu);font-size:13px}
+select{display:block;width:100%;margin-top:5px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}select:disabled{opacity:.55}
+.vol{display:flex;align-items:center;gap:8px;margin-top:5px;min-height:42px;color:var(--tx)}
+.ytm{display:block;text-align:center;margin-top:18px;padding:12px;border-radius:var(--r);background:var(--s2);border:1px solid var(--line);color:var(--tx);text-decoration:none;font-weight:600}.ytm:hover{border-color:var(--cy)}
+#aviso{min-height:22px;margin-top:12px;color:#ffc9a3}
+.lista{border:1px solid var(--line);border-radius:10px 34px 10px 34px;background:var(--s1);padding:16px 10px}.lista h2{padding:0 8px 10px}
+ol{list-style:none;margin:0;padding:0}li button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;padding:7px 8px;border-radius:8px}li button:hover{background:var(--s2)}
+li img{width:64px;height:40px;object-fit:cover;background:var(--s3);display:block}li b,li span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li b{font-weight:600}li span{color:var(--mu);font-size:13px}
+li [aria-current=true] b{color:var(--cy)}li .mal{opacity:.55}li .mal span{color:#ffb4a0}
+details{margin:14px 8px 0;color:var(--mu);font-size:13px}details ul{padding-left:18px;margin:8px 0 0}
+@media(max-width:900px){
+  .app{display:block;padding:0 16px 32px}
+  .video{position:sticky;top:0;z-index:2;margin:0 -16px;width:calc(100% + 32px);border-width:0 0 1px}
+  .lista{margin-top:24px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <div class="video"><div id="yt"></div></div>
+    <div class="info"><h1 id="titulo">Cargando…</h1><p id="artista">&nbsp;</p></div>
+    <input type="range" id="barra" min="0" max="1000" value="0" aria-label="Posición de la canción" disabled>
+    <div class="tiempos"><span id="ahora">0:00</span><span id="total">0:00</span></div>
+    <div class="mandos">
+      <button id="ant" aria-label="Anterior"><svg viewBox="0 0 24 24"><path class="ll" d="M19 5v14L9 12z"/><path d="M5 5v14"/></svg></button>
+      <button id="play" class="gr" aria-label="Reproducir"></button>
+      <button id="sig" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path class="ll" d="M5 5v14l10-7z"/><path d="M19 5v14"/></svg></button>
+    </div>
+    <div class="ajustes">
+      <label>Volumen<span class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6"/></svg><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volumen"></span></label>
+      <label>Velocidad<select id="vel"><option value="1">Normal</option></select></label>
+      <label>Calidad<select id="cal" disabled><option value="default">Automática</option></select></label>
+    </div>
+    <a class="ytm" id="ytm" target="_blank" rel="noopener">Abrir en YouTube Music</a>
+    <p id="aviso" role="status"></p>
+  </main>
+  <aside class="lista">
+    <h2>Lista</h2>
+    <ol id="lista"></ol>
+    <details id="registro" hidden><summary>Vídeos que han fallado</summary><ul id="fallos"></ul></details>
+  </aside>
+</div>
+
+<script>
+// ===== Tu lista: pon aquí los IDs (lo que va detrás de «v=» en el enlace de YouTube) =====
+const VIDEOS = ['Mj5UX4xb0sU', 'gavOTxXGUJw', 'LixCfDfzfiI', 'hdpP_cEts5c'];
+
+const $ = id => document.getElementById(id);
+const PLAY = '<svg viewBox="0 0 24 24"><path class="ll" d="M7 4.5v15l12-7.500z"/></svg>', PAUSA = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>';
+const MOTIVOS = { 2: 'ID no válido', 5: 'Error del reproductor', 100: 'No existe o es privado', 101: 'No permite reproducirse en otras webs', 150: 'No permite reproducirse en otras webs', 153: 'La web no se identifica (ábrela con http, no como archivo)' };
+const CALIDADES = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p', hd1440: '1440p', hd2160: '4K', highres: 'Máxima', default: 'Automática', auto: 'Automática' };
+const datos = {}, malos = new Map();
+let player, listo = false, idx = 0, quiere = false, arrastra = false, velocidad = 1, vigila;
+
+const hms = s => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const avisa = t => { $('aviso').textContent = t || ''; };
+
+// ----- Pantalla -----
+function pintaLista() {
+  $('lista').replaceChildren(...VIDEOS.map((id, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), img = document.createElement('img'), tx = document.createElement('div'), t = document.createElement('b'), s = document.createElement('span');
+    img.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`; img.alt = ''; img.loading = 'lazy';
+    t.textContent = datos[id]?.title || 'Vídeo ' + (i + 1); s.textContent = malos.get(id) || datos[id]?.author_name || '';
+    b.className = malos.has(id) ? 'mal' : ''; b.setAttribute('aria-current', i === idx); b.onclick = () => { malos.delete(id); ir(i, true); };
+    tx.append(t, s); b.append(img, tx); li.append(b); return li;
+  }));
+}
+function pintaActual() {
+  const id = VIDEOS[idx], d = datos[id];
+  $('titulo').textContent = d?.title || 'Vídeo ' + (idx + 1); $('artista').textContent = d?.author_name || '\u00a0';
+  $('ytm').href = 'https://music.youtube.com/watch?v=' + encodeURIComponent(id);
+  pintaLista();
+}
+function pintaBoton(suena) { $('play').innerHTML = suena ? PAUSA : PLAY; $('play').setAttribute('aria-label', suena ? 'Pausar' : 'Reproducir'); }
+function pintaTiempo() {
+  if (!listo) return; const d = player.getDuration?.() || 0, t = player.getCurrentTime?.() || 0;
+  $('total').textContent = hms(d); $('barra').disabled = !d;
+  if (!arrastra) { $('ahora').textContent = hms(t); $('barra').value = d ? t / d * 1000 : 0; }
+}
+
+// ----- Reproducción -----
+function ir(i, suena) {
+  idx = i; quiere = suena; avisa(); pintaActual(); if (!listo) return;
+  suena ? player.loadVideoById(VIDEOS[idx]) : player.cueVideoById(VIDEOS[idx]);
+  // Si el navegador no deja arrancar solo, se pide un toque en el vídeo.
+  clearTimeout(vigila); if (suena) vigila = setTimeout(() => { if (quiere && [-1, 5].includes(player.getPlayerState())) { pintaBoton(false); avisa('Toca el vídeo para empezar'); } }, 4000);
+}
+// Busca el vídeo que toca saltándose los que han fallado; -1 si no queda ninguno.
+function busca(paso, vuelta) {
+  for (let n = 1, i = idx; n <= VIDEOS.length; n++) { i += paso; if (i < 0 || i >= VIDEOS.length) { if (!vuelta) return -1; i = (i + VIDEOS.length) % VIDEOS.length; } if (!malos.has(VIDEOS[i])) return i; }
+  return -1;
+}
+function salta(paso) { const i = busca(paso, true); i < 0 ? avisa('No queda ningún vídeo que se pueda reproducir') : ir(i, quiere); }
+function alternar() {
+  if (!listo) return; const e = player.getPlayerState();
+  if (e === YT.PlayerState.PLAYING || e === YT.PlayerState.BUFFERING) { quiere = false; player.pauseVideo(); }
+  else if (malos.has(VIDEOS[idx])) { quiere = true; salta(1); } else { quiere = true; avisa(); player.playVideo(); }
+}
+
+// ----- Velocidad y calidad: solo lo que ofrece cada vídeo -----
+function opciones(sel, xs, actual, nombre) {
+  const k = xs.join(); if (sel.dataset.k !== k) { sel.dataset.k = k; sel.replaceChildren(...xs.map(x => new Option(nombre(x), x))); }
+  sel.value = xs.map(String).includes(String(actual)) ? actual : xs[0]; sel.disabled = xs.length < 2;
+}
+function pintaOpciones() {
+  opciones($('vel'), player.getAvailablePlaybackRates?.() || [1], player.getPlaybackRate?.() || 1, x => x === 1 ? 'Normal' : x + '×');
+  const q = player.getPlaybackQuality?.(), qs = player.getAvailableQualityLevels?.() || [];
+  opciones($('cal'), qs.length ? qs : ['default'], q, x => CALIDADES[x] || x);
+}
+
+// ----- API oficial de YouTube -----
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('yt', {
+    width: '100%', height: '100%', videoId: VIDEOS[0],
+    playerVars: { playsinline: 1, rel: 0, ...(location.protocol.startsWith('http') && { origin: location.origin }) },
+    events: {
+      onReady: () => { listo = true; player.setVolume(+$('vol').value); if (VIDEOS[idx] !== VIDEOS[0] || quiere) ir(idx, quiere); pintaTiempo(); setInterval(pintaTiempo, 500); },
+      onStateChange: ({ data }) => {
+        const E = YT.PlayerState;
+        if (data === E.PLAYING) { quiere = true; clearTimeout(vigila); avisa(); if (player.getPlaybackRate() !== velocidad) player.setPlaybackRate(velocidad); pintaOpciones(); }
+        // Al ocultarse la página, iOS pausa el vídeo: se sigue desde el botón de reproducir.
+        if (data === E.PAUSED) quiere = false;
+        pintaBoton(data === E.PLAYING || data === E.BUFFERING); pintaTiempo();
+        if (data === E.ENDED) { const i = busca(1, false); if (i >= 0) ir(i, true); else { quiere = false; ir(Math.max(0, VIDEOS.findIndex(v => !malos.has(v))), false); } }
+      },
+      onPlaybackRateChange: ({ data }) => { $('vel').value = data; },
+      onPlaybackQualityChange: ({ data }) => { if ([...$('cal').options].some(o => o.value === data)) $('cal').value = data; },
+      onError: ({ data }) => {
+        const id = VIDEOS[idx], motivo = MOTIVOS[data] || 'Error ' + data; clearTimeout(vigila); malos.set(id, motivo); console.warn('YouTube', id, data, motivo);
+        const li = document.createElement('li'); li.textContent = `${datos[id]?.title || id}: ${motivo} (${data})`; $('fallos').append(li); $('registro').hidden = false;
+        const i = busca(1, true); if (i < 0) { quiere = false; pintaBoton(false); pintaLista(); return avisa('No queda ningún vídeo que se pueda reproducir'); }
+        ir(i, quiere); avisa(`Saltado: ${motivo}`);
+      }
+    }
+  });
+};
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => avisa('No se puede conectar con YouTube'); document.head.append(s);
+
+// ----- Controles -----
+$('play').onclick = alternar;
+$('sig').onclick = () => salta(1);
+$('ant').onclick = () => { listo && player.getCurrentTime() > 4 ? player.seekTo(0, true) : salta(-1); };
+$('barra').oninput = e => { arrastra = true; $('ahora').textContent = hms(e.target.value / 1000 * player.getDuration()); };
+$('barra').onchange = e => { player.seekTo(e.target.value / 1000 * player.getDuration(), true); arrastra = false; };
+$('vol').oninput = e => { if (listo) { player.unMute(); player.setVolume(+e.target.value); } };
+$('vel').onchange = e => { velocidad = +e.target.value; player.setPlaybackRate(velocidad); };
+$('cal').onchange = e => { player.setPlaybackQuality(e.target.value); setTimeout(pintaOpciones, 1500); }; // vuelve a mostrar la calidad real
+$('ytm').onclick = () => { if (listo) { quiere = false; player.pauseVideo(); } };
+
+// Títulos y autores, del servicio oficial oEmbed.
+VIDEOS.forEach(id => fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)).then(r => r.ok ? r.json() : null).then(d => { if (d) { datos[id] = d; pintaActual(); } }).catch(() => {}));
+pintaBoton(false); pintaActual();
+</script>
+</body>
+</html>
