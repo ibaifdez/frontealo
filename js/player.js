@@ -26,20 +26,49 @@ audio.onerror = () => motor === 'ia' && audio.getAttribute('src') && fallo('No s
 
 // ---- motor de YouTube (reproductor oficial, siempre visible)
 let ytp, ytListo;
+const opcionesYT = alListo => ({ width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+  events: { onReady: alListo, onStateChange: e => {
+    if (motor !== 'yt' || e.target !== ytp) return;
+    if (e.data === 1) estado(true); else if (e.data === 2) estado(false); else if (e.data === 0) fin();
+    else if (e.data === 3) { P.cargando = true; avisa('estado'); }
+  }, onError: e => motor === 'yt' && e.target === ytp && fallo('Este vídeo no permite reproducirse fuera de YouTube') } });
 function youtube() {
+  if (ventana) return flotaListo;
   return ytListo ||= new Promise((ok, ko) => {
     window.onYouTubeIframeAPIReady = () => {
-      ytp = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin },
-        events: { onReady: () => ok(ytp), onStateChange: e => {
-          if (motor !== 'yt') return;
-          if (e.data === 1) estado(true); else if (e.data === 2) estado(false); else if (e.data === 0) fin();
-          else if (e.data === 3) { P.cargando = true; avisa('estado'); }
-        }, onError: () => motor === 'yt' && fallo('Este vídeo no permite reproducirse fuera de YouTube') } });
+      ytp = new YT.Player('yt', opcionesYT(() => ok(ytp)));
     };
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
     s.onerror = () => { ytListo = null; s.remove(); ko(new Error('No se puede conectar con YouTube')); };
     document.head.append(s);
   });
+}
+// Ventana flotante: el reproductor oficial, entero y a la vista, encima de las demás ventanas.
+let ventana = null, flotaListo = null;
+export const flotando = () => !!ventana;
+export const hayFlotante = () => 'documentPictureInPicture' in window;
+export async function flotante() {
+  if (ventana) return ventana.close();
+  if (motor !== 'yt' || !ytp || !cargada?.startsWith('yt:')) return;
+  const v = await documentPictureInPicture.requestWindow({ width: 460, height: 300 }), base = ytp, id = cargada, seg = P.time, suena = P.playing || P.cargando, d = v.document;
+  ventana = v; ytp = null; base.pauseVideo(); if (suena) { P.playing = false; P.cargando = true; }
+  // Dentro va una página propia, para que YouTube sepa desde qué web se reproduce.
+  d.title = 'FRONTEALO'; d.body.style.cssText = 'margin:0;height:100vh;background:#000;overflow:hidden'; const m = d.createElement('iframe'); m.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; m.style.cssText = 'width:100%;height:100%;border:0;display:block';
+  flotaListo = new Promise((ok, ko) => {
+    m.onload = () => {
+      const w = m.contentWindow, s = w.document.createElement('script');
+      w.onYouTubeIframeAPIReady = () => { const y = new w.YT.Player('yt', opcionesYT(() => { if (ventana !== v) return; ytp = y; y.setVolume(S.settings.volume * 100); ok(y);
+        if (cargada === id) suena ? y.loadVideoById(id.slice(3), seg) : y.cueVideoById(id.slice(3), seg); })); };
+      s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ko(new Error('No se puede conectar con YouTube')); v.close(); }; w.document.head.append(s);
+    };
+    m.src = new URL('flotante.html', location.href.split(/[?#]/)[0]).href; d.body.append(m);
+  }); flotaListo.catch(() => {});
+  // Al cerrarla, la canción sigue en la app por donde iba.
+  v.addEventListener('pagehide', () => {
+    const t = P.time, sigue = P.playing || P.cargando; ventana = flotaListo = null; ytp = base; avisa('flotante');
+    if (motor === 'yt' && cargada?.startsWith('yt:')) { P.playing = false; P.cargando = sigue; const i = cargada.slice(3); volumen(S.settings.volume); sigue ? base.loadVideoById(i, t) : base.cueVideoById(i, t); avisa('estado'); }
+  });
+  avisa('flotante');
 }
 setInterval(() => { if (motor === 'yt' && P.playing && ytp?.getCurrentTime) tick(ytp.getCurrentTime(), ytp.getDuration()); }, 500);
 
@@ -97,7 +126,7 @@ async function cargar(play = true) {
         P.cargando = false; avisa('estado'); avisa('toca'); } }, 3500);
     } catch (e) { fallo(e.message); }
   } else {
-    motor = 'ia'; ytp?.stopVideo?.(); avisa('pista');
+    motor = 'ia'; ytp?.stopVideo?.(); ventana?.close(); avisa('pista');
     if (descargada(t.id) || t.id.startsWith('mp:')) {
       audio.pause(); const b = await audioDe(t.id).catch(() => null); if (cargada !== t.id) return;
       if (!b) return fallo('Este MP3 está guardado en otro dispositivo');
