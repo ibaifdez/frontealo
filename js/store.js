@@ -57,7 +57,7 @@ document.addEventListener('visibilitychange', () => document.hidden && guardarYa
 // La clave de YouTube va aparte para que nunca acabe en una copia exportada.
 export const clave = { get: () => localStorage.getItem(KYT) || '', set: v => v ? localStorage.setItem(KYT, v) : localStorage.removeItem(KYT) };
 
-export const recordar = t => { if (t.id.startsWith('im:') && !S.tracks[t.id]) t = Object.values(S.tracks).find(x => x.im === t.id) || t; S.tracks[t.id] = { ...S.tracks[t.id], ...t }; return S.tracks[t.id]; };
+export const recordar = t => { if (t.id.startsWith('im:') && !S.tracks[t.id]) t = Object.values(S.tracks).find(x => x.im === t.id) || t; const x = S.tracks[t.id] = { ...S.tracks[t.id], ...t }; if (x.port) x.art = x.port; return x; };
 export const pista = id => S.tracks[id];
 export const pistas = ids => ids.map(pista).filter(Boolean);
 export const gusta = id => S.likes.includes(id);

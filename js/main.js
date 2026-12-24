@@ -1,4 +1,4 @@
-import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js';
+import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js'; import { portadas, novedades } from './catalogo.js';
 import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
@@ -167,7 +167,7 @@ ${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en l
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 20 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 21 · se actualiza sola.</p><p>Portadas y novedades: datos de <a href="https://www.deezer.com/" target="_blank" rel="noopener">Deezer</a>. Solo se le envían los títulos y los artistas de tus canciones.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -213,7 +213,7 @@ function pestana() {
 }
 function escena() {
   const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('enmusic', !!t && R.enMusic() && !/^(ia|mp):/.test(t.id)); oculto = false; pestana();
-  $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
+  $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = R.grande(t?.art) || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); bajaGrande(); cola(); tiempo(); marcar();
 }
 // Solo se puede abrir otra app justo después de un toque; si no lo hay, se avisa.
@@ -370,6 +370,18 @@ C.empezarSync(q => { if (q === 'sync') { const s = $('#sinc'); if (s) s.textCont
  F.refrescarYT().catch(() => {});
 if (deDrive) deDrive.ok ? A.traerdrive() : toast(deDrive.error);
 ponLista().then(si => { if (si) { if (!dlg.open && !document.activeElement?.matches('input')) repinta(); toast('Hay música nueva en tu Biblioteca'); } }).catch(() => {});
+// Una portada que no carga (sin conexión, por ejemplo) se cambia por el logo.
+document.addEventListener('error', ev => { const i = ev.target; if (i.tagName === 'IMG' && !i.src.includes('/icons/')) i.src = i.id === 'art' ? 'icons/icon-512.png' : 'icons/marca.png'; }, true);
+// Portadas y novedades: se miran al abrir, al volver a la app y cada poco mientras está a la vista.
+{
+  const libre = () => !$('dialog[open]') && !document.activeElement?.matches('input'); let hechas = 0;
+  const cambia = t => { document.querySelectorAll(`.t[data-id="${CSS.escape(t.id)}"] .pt img`).forEach(i => { i.src = t.art; }); if (R.actual()?.id === t.id) $('#art').src = R.grande(t.art); hechas++; };
+  const mira = async () => {
+    if (document.hidden) return; hechas = 0; await portadas(cambia); if (hechas && libre()) { repinta(); cola(); }
+    const n = await novedades(); if (n !== null && libre()) repinta(); if (n) toast(`${n} ${n === 1 ? 'novedad' : 'novedades'} de tus artistas en Biblioteca`);
+  };
+  setTimeout(mira, 1500); setInterval(mira, 30000); addEventListener('online', mira); document.addEventListener('visibilitychange', mira);
+}
 // Actualización automática: si hay versión nueva y no suena nada, se recarga sola; si no, al pausar.
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker; let nueva = false, habia = !!sw.controller;

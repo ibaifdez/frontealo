@@ -32,7 +32,7 @@ export async function resolver(t) {
   if (!hayClave()) throw new Error('Para escuchar canciones importadas necesitas tu clave de YouTube (Ajustes)');
   const r = (await ytBuscar(`${t.artist} ${t.title}`))[0]; if (!r) throw new Error('No encuentro esta canción en YouTube');
   const cambia = a => [...new Set(a.map(i => i === t.id ? r.id : i))];
-  S.tracks[r.id] = { ...S.tracks[r.id], ...r, im: t.id };
+  S.tracks[r.id] = { ...S.tracks[r.id], ...r, im: t.id, ...(t.port && { port: t.port, art: t.port, dz: t.dz }) };
   S.likes = cambia(S.likes); for (const p of S.playlists) if (p.tracks.includes(t.id)) p.tracks = cambia(p.tracks);
   for (const x of S.queue.items) if (x.id === t.id) x.id = r.id;
   delete S.tracks[t.id]; guardar(); return S.tracks[r.id];

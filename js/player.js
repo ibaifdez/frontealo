@@ -7,6 +7,8 @@ const oyentes = new Set();
 export const alPlayer = f => oyentes.add(f);
 const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
 export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
+// Las portadas del catálogo tienen una versión más grande para el reproductor y la pantalla de bloqueo.
+export const grande = u => /dzcdn\.net/.test(u || '') ? u.replace('250x250', '500x500') : u;
 export const Q = () => S.queue;
 export const actual = () => pista(Q().items[Q().idx]?.id);
 export const enMusic = () => S.settings.destino === 'music'; // las canciones de YouTube se abren en YouTube Music
@@ -179,7 +181,7 @@ export function quitarTimer() { clearInterval(P.timer?.id); P.timer = null; avis
 // ---- controles del sistema (pantalla de bloqueo, auriculares)
 function sesion() {
   const m = navigator.mediaSession, t = actual(); if (!m || !t || motor !== 'ia') return;
-  m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: t.art }] : [] });
+  m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: grande(t.art) }] : [] });
   m.playbackState = P.playing || P.cargando ? 'playing' : 'paused'; posicion();
 }
 function posicion() { if (motor === 'ia' && P.dur) try { navigator.mediaSession.setPositionState({ duration: P.dur, position: Math.min(P.time, P.dur), playbackRate: 1 }); } catch {} }

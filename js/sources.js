@@ -64,7 +64,7 @@ export async function refrescarYT() {
   if (!hayClave()) return;
   const viejos = Object.values(S.tracks).filter(t => t.id.startsWith('yt:') && Date.now() - (t.at || 0) > 30 * 864e5).slice(0, 50);
   if (!viejos.length) return;
-  for (const n of await detalles(viejos.map(t => t.id.slice(3)))) Object.assign(S.tracks[n.id], n);
+  for (const n of await detalles(viejos.map(t => t.id.slice(3)))) { const t = Object.assign(S.tracks[n.id], n); if (t.port) t.art = t.port; }
   guardar();
 }
 

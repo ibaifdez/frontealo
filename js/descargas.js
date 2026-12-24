@@ -60,10 +60,10 @@ export async function anadirMios(fs) {
   guardar(); return { n, mal, ids };
 }
 // Pone los MP3 del usuario en una lista: ocupan el sitio de la misma canción o, si no está, van al final (salvo con «soloCasan»).
-const llano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const llano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // ¿Es el título del MP3 el de esta canción? Vale con texto de más («Álbum | Canción», «Canción - Hosted by…») o cortado con «...», pero no otra versión.
 const OTRA = /\b(remix|rmx|live|directo|acoustic|acustico|acustica|instrumental|karaoke|slowed|sped|speed|nightcore|cover|edit|mix)\b/;
-function mismoTitulo(mp3, tema) {
+export function mismoTitulo(mp3, tema) {
   const a = llano(mp3), b = llano(tema); if (!a || !b) return 0; if (a === b) return 2;
   const corte = mp3.match(/^(.*?)\s*(?:\.{3,}|…)\s*$/); if (corte) { const c = llano(corte[1]); return c.length > 5 && b.startsWith(c) ? 1 : 0; }
   if (OTRA.test(a) && !OTRA.test(b)) return 0;
