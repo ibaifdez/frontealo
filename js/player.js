@@ -1,0 +1,152 @@
+import { S, pista, recordar, guardar } from './store.js';
+import { iaAudio } from './sources.js';
+
+const oyentes = new Set();
+export const alPlayer = f => oyentes.add(f);
+const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
+export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
+export const Q = () => S.queue;
+export const actual = () => pista(Q().items[Q().idx]?.id);
+const esYT = t => t?.id.startsWith('yt:');
+
+// ---- motor de audio (música libre)
+const audio = new Audio(); audio.preload = 'auto';
+let motor = null, oido = 0, contada = false, ultimo = 0, errores = 0, cargada = null;
+audio.ontimeupdate = () => motor === 'ia' && tick(audio.currentTime, audio.duration);
+audio.onplaying = () => motor === 'ia' && estado(true);
+audio.onpause = () => motor === 'ia' && !audio.ended && estado(false);
+audio.onwaiting = () => { P.cargando = true; avisa('estado'); };
+audio.onended = () => motor === 'ia' && fin();
+audio.onerror = () => motor === 'ia' && audio.getAttribute('src') && fallo('No se ha podido cargar esta canción');
+
+// ---- motor de YouTube (reproductor oficial, siempre visible)
+let ytp, ytListo;
+function youtube() {
+  return ytListo ||= new Promise((ok, ko) => {
+    window.onYouTubeIframeAPIReady = () => {
+      ytp = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+        events: { onReady: () => ok(ytp), onStateChange: e => {
+          if (motor !== 'yt') return;
+          if (e.data === 1) estado(true); else if (e.data === 2) estado(false); else if (e.data === 0) fin();
+          else if (e.data === 3) { P.cargando = true; avisa('estado'); }
+        }, onError: () => motor === 'yt' && fallo('Este vídeo no permite reproducirse fuera de YouTube') } });
+    };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytListo = null; s.remove(); ko(new Error('No se puede conectar con YouTube')); };
+    document.head.append(s);
+  });
+}
+setInterval(() => { if (motor === 'yt' && P.playing && ytp?.getCurrentTime) tick(ytp.getCurrentTime(), ytp.getDuration()); }, 500);
+
+function estado(p) { P.playing = p; P.cargando = false; if (p) errores = 0; ultimo = P.time; avisa('estado'); sesion(); }
+function tick(t, d) {
+  const paso = t - ultimo; ultimo = t;
+  if (P.playing && paso > 0 && paso < 2.5) oido += paso;
+  P.time = t; if (d && isFinite(d)) P.dur = d;
+  const a = actual();
+  if (a && !a.dur && P.dur) { a.dur = Math.round(P.dur); guardar(); }
+  if (!contada && a && (oido >= 30 || (P.dur > 5 && oido >= P.dur / 2))) { contada = true; S.history.push({ id: a.id, at: Date.now(), s: Math.round(oido) }); }
+  else if (contada && Math.floor(oido) % 10 === 0) anota();
+  avisa('tiempo');
+}
+function anota() { if (contada) { const h = S.history.at(-1); if (h && h.id === cargada) { h.s = Math.round(oido); guardar(); } } }
+function fallo(msg) {
+  P.playing = P.cargando = false; avisa('estado'); avisa('error', msg);
+  if (++errores < 4 && Q().idx < Q().items.length - 1) { const id = cargada; setTimeout(() => cargada === id && siguiente(true), 1800); }
+}
+function fin() {
+  anota();
+  if (P.timer?.fin) { quitarTimer(); P.playing = false; P.time = 0; cargada = null; return avisa('estado'); }
+  if (Q().repeat === 'one') { oido = 0; contada = false; ultimo = 0; return cargar(true); }
+  siguiente(true);
+}
+
+async function cargar(play = true) {
+  const t = actual(); if (!t) return;
+  anota(); oido = 0; contada = false; ultimo = 0; cargada = t.id;
+  Object.assign(P, { time: 0, dur: t.dur || 0, playing: false, cargando: play });
+  if (esYT(t)) {
+    motor = 'yt'; audio.pause(); avisa('pista');
+    try { const y = await youtube(); if (cargada !== t.id || motor !== 'yt') return;
+      volumen(S.settings.volume); play ? y.loadVideoById(t.id.slice(3)) : y.cueVideoById(t.id.slice(3));
+    } catch (e) { fallo(e.message); }
+  } else {
+    motor = 'ia'; ytp?.stopVideo?.(); avisa('pista');
+    audio.src = iaAudio(t); volumen(S.settings.volume);
+    if (play) audio.play().catch(e => { if (e.name === 'NotAllowedError') estado(false); });
+  }
+  sesion(); guardar();
+}
+
+// ---- controles
+export function tocar(ts, i = 0) {
+  if (!ts.length) return; ts.forEach(recordar);
+  const q = Q(); q.items = ts.map((t, k) => ({ id: t.id, k })); q.idx = i;
+  if (q.shuffle) mezcla(); errores = 0; cargar();
+}
+export function alternar() {
+  const t = actual(); if (!t) return;
+  if (cargada !== t.id) return cargar();
+  if (motor === 'ia') audio.paused ? audio.play().catch(() => {}) : audio.pause();
+  else if (ytp?.getPlayerState) P.playing ? ytp.pauseVideo() : ytp.playVideo();
+}
+export const pausar = () => P.playing && alternar();
+export function siguiente(auto) {
+  const q = Q(); if (!q.items.length) return;
+  if (q.idx < q.items.length - 1) q.idx++;
+  else if (q.repeat === 'all' || !auto) q.idx = 0;
+  else { P.playing = false; P.time = 0; cargada = null; return avisa('estado'); }
+  cargar();
+}
+export function anterior() { if (P.time > 4 || Q().idx <= 0) return irA(0); Q().idx--; cargar(); }
+export function irA(s) {
+  s = Math.max(0, Math.min(s, P.dur || 0)); if (cargada == null) return;
+  if (motor === 'ia') audio.currentTime = s; else ytp?.seekTo?.(s, true);
+  P.time = ultimo = s; avisa('tiempo');
+}
+export function volumen(v) {
+  S.settings.volume = v; audio.volume = v; ytp?.setVolume?.(v * 100); if (v > 0) ytp?.unMute?.(); guardar(); avisa('volumen');
+}
+let antes = 0.8;
+export function silencio() { const v = S.settings.volume; if (v) { antes = v; volumen(0); } else volumen(antes); }
+function mezcla() {
+  const q = Q(), [c] = q.items.splice(q.idx, 1), r = q.items;
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  q.items = [c, ...r]; q.idx = 0;
+}
+export function aleatorio(v = !Q().shuffle) {
+  const q = Q(); q.shuffle = v;
+  if (q.items.length && q.idx >= 0) { if (v) mezcla(); else { const c = q.items[q.idx]; q.items.sort((a, b) => a.k - b.k); q.idx = q.items.indexOf(c); } }
+  guardar(); avisa('cola');
+}
+export function repetir() { const q = Q(); q.repeat = { off: 'all', all: 'one', one: 'off' }[q.repeat]; guardar(); avisa('cola'); }
+export function encolar(ts, ya) {
+  if (Q().idx < 0) return tocar(ts);
+  ts.forEach(recordar); const q = Q(), pos = ya ? q.idx + 1 : q.items.length, base = ya ? q.items[q.idx].k : Math.max(...q.items.map(x => x.k));
+  q.items.splice(pos, 0, ...ts.map((t, i) => ({ id: t.id, k: base + (i + 1) / (ts.length + 1) }))); guardar(); avisa('cola');
+}
+export function saltarA(i) { Q().idx = i; cargar(); }
+export function quitarCola(i) { const q = Q(); if (i === q.idx) return; q.items.splice(i, 1); if (i < q.idx) q.idx--; guardar(); avisa('cola'); }
+export function moverCola(i, d) {
+  const q = Q(), a = q.items, j = i + d; if (j <= q.idx || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]]; [a[i].k, a[j].k] = [a[j].k, a[i].k]; guardar(); avisa('cola');
+}
+export function vaciarCola() { const q = Q(); q.items = q.items.slice(0, q.idx + 1); guardar(); avisa('cola'); }
+
+// ---- temporizador
+export function ponerTimer(min) {
+  quitarTimer();
+  if (min === 'fin') P.timer = { fin: true };
+  else P.timer = { hasta: Date.now() + min * 6e4, id: setInterval(() => { if (Date.now() >= P.timer.hasta) { quitarTimer(); pausar(); } avisa('timer'); }, 1000) };
+  avisa('timer');
+}
+export function quitarTimer() { clearInterval(P.timer?.id); P.timer = null; avisa('timer'); }
+
+// ---- controles del sistema (pantalla de bloqueo, auriculares)
+function sesion() {
+  const m = navigator.mediaSession, t = actual(); if (!m || !t || motor !== 'ia') return;
+  m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: t.art }] : [] });
+  m.playbackState = P.playing ? 'playing' : 'paused';
+}
+if ('mediaSession' in navigator) for (const [a, f] of Object.entries({ play: alternar, pause: alternar, nexttrack: () => siguiente(), previoustrack: anterior, seekto: e => irA(e.seekTime) }))
+  try { navigator.mediaSession.setActionHandler(a, f); } catch {}

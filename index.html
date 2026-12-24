@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FRONTEALO</title><meta name="description" content="Tu música, sin planes de pago.">
+<meta name="theme-color" content="#000000"><meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css"><script type="module" src="js/main.js"></script>
+</head><body>
+<nav id="nav" aria-label="Principal"></nav>
+<main id="view" tabindex="-1"></main>
+<aside id="stage" aria-label="Reproductor">
+  <div class="media"><div id="ytbox"><div id="yt"></div></div><img id="art" alt=""></div>
+  <div class="info"><button class="tit" data-act="expandir"><b id="t-tit"></b><span id="t-art"></span></button><span class="acc" id="t-acc"></span></div>
+  <div class="onda"><canvas id="onda" aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición de la canción"></div>
+  <div class="tiempos"><span id="t-now">0:00</span><span id="t-dur">0:00</span></div>
+  <div class="ctl" id="ctl"></div>
+  <div class="extra" id="extra"></div>
+  <section class="cola" id="cola" aria-label="Cola"></section>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog><div id="menu" role="menu" hidden></div>
+<input type="file" id="file" hidden>
+</body></html>
