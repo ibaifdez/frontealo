@@ -1,3 +1,4 @@
+import { ponLista } from './listas.js';
 import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
@@ -165,7 +166,7 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 10 · se actualiza sola.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 11 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -342,6 +343,7 @@ try { await D.abrir(uid); } catch { toast('Este navegador no permite guardar dat
 C.abrirPuerta(); D.alCambiarFuera(repinta); escena(); pinta();
 C.empezarSync(q => { if (q === 'sync') { const s = $('#sinc'); if (s) s.textContent = sinc(); } else if (!dlg.open && !document.activeElement?.matches('input')) { repinta(); cola(); controles(); } }, () => [...R.Q().items.map(x => x.id), ...X.ids()]);
  F.refrescarYT().catch(() => {});
+ponLista().then(si => { if (si) { if (!dlg.open && !document.activeElement?.matches('input')) repinta(); toast('Tienes una lista nueva en Biblioteca'); } }).catch(() => {});
 // Actualización automática: si hay versión nueva y no suena nada, se recarga sola; si no, al pausar.
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker; let nueva = false, habia = !!sw.controller;

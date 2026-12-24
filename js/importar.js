@@ -4,12 +4,12 @@ import { S, uid, guardar, guardarYa } from './store.js';
 import { ytBuscar, hayClave } from './sources.js';
 const txt = x => typeof x === 'string' ? x.trim().slice(0, 300) : '';
 const clave = s => { let a = 5381, b = 52711; for (const c of s.toLowerCase()) { const n = c.codePointAt(0); a = (a * 33 ^ n) >>> 0; b = (b * 31 ^ n) >>> 0; } return a.toString(36) + b.toString(36); };
-function cancion(title, artist, album) {
+export function cancion(title, artist, album, dur = 0) {
   title = txt(title); artist = txt(artist); if (!title) return null;
   const id = 'im:' + clave(title + '|' + artist);
   // Si ya se encontró antes, se aprovecha.
   const ya = Object.values(S.tracks).find(t => t.im === id); if (ya) return ya.id;
-  S.tracks[id] ||= { id, title, artist, album: txt(album), art: '', dur: 0 }; return id;
+  S.tracks[id] ||= { id, title, artist, album: txt(album), art: '', dur }; return id;
 }
 export async function importarListas(archivos) {
   let listas = 0, gustas = 0, vale = false;
