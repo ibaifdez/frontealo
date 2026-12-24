@@ -1,5 +1,5 @@
 // Guarda la propia app y la librería de cuentas; la música y las portadas siempre vienen de la red.
-const C = 'frontealo-9', F = ['./', 'abrir.html', 'css/app.css', 'js/main.js', 'js/store.js', 'js/sources.js', 'js/player.js', 'js/cuenta.js', 'js/fusion.js', 'js/config.js', 'js/importar.js', 'js/descargas.js', 'manifest.webmanifest', 'icons/marca.png', 'icons/favicon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const C = 'frontealo-10', F = ['./', 'abrir.html', 'css/app.css', 'js/main.js', 'js/store.js', 'js/sources.js', 'js/player.js', 'js/cuenta.js', 'js/fusion.js', 'js/config.js', 'js/importar.js', 'js/descargas.js', 'manifest.webmanifest', 'icons/marca.png', 'icons/favicon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('frontealo-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

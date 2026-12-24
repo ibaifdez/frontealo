@@ -10,6 +10,7 @@ const I = { inicio: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', buscar: '<circle
   play: '<path class="lleno" d="M7 4.500v15l12-7.500z"/>', pausa: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', sig: '<path class="lleno" d="M5 5v14l10-7z"/><path d="M19 5v14"/>', ant: '<path class="lleno" d="M19 5v14L9 12z"/><path d="M5 5v14"/>',
   cor: '<path d="M12 20S4 15 4 9.200A4.200 4.200 0 0112 7a4.200 4.200 0 018 2.200C20 15 12 20 12 20z"/>', corl: '<path class="lleno" d="M12 20S4 15 4 9.200A4.200 4.200 0 0112 7a4.200 4.200 0 018 2.200C20 15 12 20 12 20z"/>', mas: '<path d="M12 5v14M5 12h14"/>', pts: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',
   alea: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', rep: '<path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3"/>', luna: '<path d="M19 14.500A8 8 0 019.500 5 8 8 0 1019 14.500z"/>', vol: '<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6"/>', mudo: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>',
+  baja: '<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>', hecho: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   arr: '<path d="M6 15l6-6 6 6"/>', aba: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', carp: '<path d="M3 6h6l2 3h10v10H3z"/>', disco: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>' };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const bi = (act, n, txt, on, x = '') => `<button class="ic ${on ? 'on' : ''}" data-act="${act}" title="${e(txt)}" aria-label="${e(txt)}" ${on == null ? '' : `aria-pressed="${!!on}"`} ${x}>${ic(n)}</button>`;
@@ -19,13 +20,37 @@ let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classLi
 let ctxs = [], cartas = [];
 const img = (u, c = '') => u ? `<img class="${c}" src="${e(u)}" alt="" loading="lazy">` : `<div class="${c} mos">${ic('disco')}</div>`;
 const enlaceArt = t => t.artistId ? `#/canal/${enc(t.artistId)}/${enc(t.artist)}` : t.id.startsWith('ia:') ? `#/artista/${enc(t.artist)}` : '';
+const bajando = new Set();
+function botonBaja(t) {
+  if (!t.id.startsWith('ia:')) return ''; const ya = X.descargada(t.id), b = bajando.has(t.id);
+  return bi('bajafila', ya ? 'hecho' : 'baja', b ? 'Descargando' : ya ? 'Descargada. Quitar descarga' : 'Descargar').replace('class="ic', `class="bj ${ya ? 'ya' : ''} ${b ? 'carga' : ''} ic`);
+}
+// Botón grande de la pantalla de la canción.
+function bajaGrande() {
+  const t = R.actual(), c = $('#bajar'), f = t?.id.slice(0, 2); if (!t || f === 'im') return c.innerHTML = '';
+  const ya = X.descargada(t.id), b = bajando.has(t.id);
+  c.innerHTML = f === 'yt' ? `<button class="btn" data-act="musicactual">${ic('baja')}Descargar en YouTube Music</button>` : `<button class="btn ${ya ? 'ya' : 'pri'}" data-act="bajaactual" ${b ? 'disabled' : ''}>${ic(ya ? 'hecho' : 'baja')}${b ? 'Descargando…' : ya ? 'Descargada' : 'Descargar canción'}</button>`;
+}
+function pintaBaja(t) { bajaGrande(); document.querySelectorAll('#view .t').forEach(l => { if (l.dataset.id === t.id) { const x = l.querySelector('.bj'); if (x) x.outerHTML = botonBaja(t); } }); }
+function pideBajar(t) {
+  if (bajando.has(t.id)) return toast('Ya se está descargando');
+  dialogo('¿Quieres descargar esta canción?', `<p class="mu">«${e(t.title)}» se guardará en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => {
+    bajando.add(t.id); pintaBaja(t); toast('Descargando…'); let m;
+    try { await X.descargar(t); m = 'Descargada: ' + t.title; } catch (x) { m = x.message; }
+    bajando.delete(t.id); pintaBaja(t); toast(m); if (/^#\/(descargadas|biblioteca)/.test(location.hash) && !dlg.open) repinta();
+  });
+}
+function pideQuitar(t) {
+  const mio = t.id.startsWith('mp:');
+  confirma(mio ? '¿Borrar este MP3?' : '¿Quitar la descarga?', mio ? 'Se borrará de FRONTEALO y de tus listas. El archivo original no se toca.' : 'Podrás seguir escuchándola con conexión.', mio ? 'Borrar' : 'Quitar', async () => { await X.quitar(t.id); bajaGrande(); repinta(); });
+}
 function filas(ts, x = {}) {
   const c = ctxs.push({ ts, ...x }) - 1;
   return `<ul class="lista">${ts.map((t, i) => { const a = enlaceArt(t); return `<li class="t" data-id="${e(t.id)}" data-c="${c}" data-i="${i}">
 <button class="pt" data-act="tocar" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art || 'icons/marca.png')}" alt="" loading="lazy">${ic('play')}</button>
 <div class="tx"><b title="${e(t.title)}">${e(t.title)}</b><span>${a ? `<a href="${e(a)}">${e(t.artist)}</a>` : e(t.artist)}</span></div>
 <span class="fu">${X.descargada(t.id) && t.id.startsWith('ia:') ? 'Descargada' : { yt: 'YouTube', ia: 'Libre', mp: 'Tu MP3' }[t.id.slice(0, 2)] || 'Importada'}</span><time>${t.dur ? hms(t.dur) : ''}</time>
-<span class="fila" style="gap:0;flex-wrap:nowrap">${bi('gusta', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id))}${bi('menu', 'pts', 'Más opciones')}</span></li>`; }).join('')}</ul>`;
+<span class="fila" style="gap:0;flex-wrap:nowrap">${botonBaja(t)}${bi('gusta', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id))}${bi('menu', 'pts', 'Más opciones')}</span></li>`; }).join('')}</ul>`;
 }
 const carta = c => { const k = cartas.push(c) - 1; const cu = `<div class="pw">${img(c.art, 'port')}`; const pl = `<button class="play" data-act="cartaplay" data-k="${k}" aria-label="Reproducir ${e(c.title)}">${ic('play')}</button>`;
   return `<div class="card">${c.href ? `<a href="${e(c.href)}">${cu}</div><b>${e(c.title)}</b><span>${e(c.sub)}</span></a>` : `<button class="abre" data-act="cartaplay" data-k="${k}">${cu}</div><b>${e(c.title)}</b><span>${e(c.sub)}</span></button>`}${c.play ? pl.replace('class="play"', 'class="play" style="bottom:52px;top:auto"') : ''}</div>`; };
@@ -97,7 +122,7 @@ V.disco = id => { view.innerHTML = `<div id="res">${CARGA}</div>`; hueco('res', 
 <p class="mu peq" style="margin-top:20px">${a.license ? `<a class="lk" href="${e(a.license)}" target="_blank" rel="noopener">Licencia Creative Commons</a> · ` : ''}<a class="lk" href="https://archive.org/details/${enc(id)}" target="_blank" rel="noopener">Ver en Internet Archive</a></p>`; }); };
 V.megusta = () => { const ts = D.pistas(S.likes); view.innerHTML = `<h1>Me gusta</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)}</p>${ts.length ? acciones() + filas(ts) : vacio('Aún no hay canciones', 'Toca el corazón de una canción y aparecerá aquí.')}`; };
 const megas = n => n < 1e6 ? Math.ceil(n / 1e3) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : (n / 1e9).toFixed(2).replace('.', ',') + ' GB';
-V.descargadas = () => { const ts = D.pistas(X.ids()); view.innerHTML = `<h1>Descargadas</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)} · ${megas(X.ocupado())} en este dispositivo. Suenan sin conexión y con la pantalla apagada.</p>${ts.length ? acciones('<button class="btn" data-act="mismp3">Añadir mis MP3</button>') + filas(ts) : vacio('Aún no hay descargas', 'Descarga música libre desde el botón de los tres puntos, o añade los MP3 que ya tengas.', '<button class="btn pri" data-act="mismp3">Añadir mis MP3</button>')}`; };
+V.descargadas = () => { const ts = D.pistas(X.ids()); view.innerHTML = `<h1>Descargadas</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)} · ${megas(X.ocupado())} en este dispositivo. Suenan sin conexión y con la pantalla apagada.</p>${ts.length ? acciones('<button class="btn" data-act="mismp3">Añadir mis MP3</button>') + filas(ts) : vacio('Aún no hay descargas', 'Pulsa la flecha azul de cualquier canción de música libre, o añade los MP3 que ya tengas.', '<button class="btn pri" data-act="mismp3">Añadir mis MP3</button>')}`; };
 V.biblioteca = (fid = '') => {
   const f = S.folders.find(x => x.id === fid), ls = S.playlists.filter(p => (p.folder || '') === (f ? fid : '') || (!f && !S.folders.some(x => x.id === p.folder)));
   view.innerHTML = `${f ? '<a class="mu" href="#/biblioteca">Biblioteca</a>' : ''}<h1>${f ? e(f.name) : 'Biblioteca'}</h1><div class="fila" style="margin:16px 0 22px"><button class="btn pri" data-act="nuevalista" data-f="${e(fid)}">Nueva lista</button>${f ? `<button class="btn" data-act="editcarpeta" data-id="${e(fid)}">Cambiar nombre</button><button class="btn mal" data-act="borrarcarpeta" data-id="${e(fid)}">Eliminar carpeta</button>` : '<button class="btn" data-act="nuevacarpeta">Nueva carpeta</button>'}</div>
@@ -140,7 +165,7 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 9 · se actualiza sola.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 10 · se actualiza sola.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -187,7 +212,7 @@ function pestana() {
 function escena() {
   const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('enmusic', !!t && R.enMusic() && !/^(ia|mp):/.test(t.id)); oculto = false; pestana();
   $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
-  document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); cola(); tiempo(); marcar();
+  document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); bajaGrande(); cola(); tiempo(); marcar();
 }
 // Solo se puede abrir otra app justo después de un toque; si no lo hay, se avisa.
 function abreMusic(t, app) {
@@ -263,9 +288,12 @@ const A = {
   copiar: async b => { const i = b.parentElement.querySelector('input'); i.select(); i.setSelectionRange(0, 999); let ok; try { await navigator.clipboard.writeText(i.value); ok = true; } catch { ok = document.execCommand('copy'); } b.textContent = ok ? 'Copiado ✓' : 'Copiar'; toast(ok ? 'Copiado' : 'Mantén pulsado el texto para copiarlo'); setTimeout(() => { b.textContent = 'Copiar'; }, 2000); },
   traerlistas: async () => { const fs = await pideArchivo('.json,application/json', true); if (!fs.length) return; try { const r = await importarListas(fs); toast(`Importado: ${r.listas} ${r.listas === 1 ? 'lista' : 'listas'} y ${r.gustas} me gusta`); location.hash = '#/biblioteca'; } catch (x) { toast(x.message); } },
   mismp3: async () => { const fs = await pideArchivo('audio/*,.mp3,.m4a', true); if (!fs.length) return; toast('Añadiendo…'); try { const r = await X.anadirMios(fs); toast(`${r.n === 1 ? 'Añadida' : 'Añadidas'} ${nC(r.n)}${r.mal ? `. ${r.mal} no se ${r.mal === 1 ? 'puede' : 'pueden'} abrir` : ''}`); } catch (x) { toast(x.message); } repinta(); },
-  bajardisco: async b => { const ts = (await F.iaAlbum(b.dataset.id)).tracks.filter(t => !X.descargada(t.id)); if (!ts.length) return toast('Ya está descargado'); dialogo('¿Quieres descargar este disco?', `<p class="mu">Se guardarán ${nC(ts.length)} en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { b.disabled = true; let n = 0; for (const t of ts) { b.textContent = `Descargando ${n + 1} de ${ts.length}`; try { await X.descargar(t); n++; } catch (x) { toast(x.message); break; } } b.disabled = false; b.textContent = 'Descargar disco'; if (n === ts.length) toast('Disco descargado'); if (b.isConnected) repinta(); }); },
-  'm-baja-audio': () => { const t = mt.t; dialogo('¿Quieres descargar esta canción?', `<p class="mu">«${e(t.title)}» se guardará en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { toast('Descargando…'); try { await X.descargar(t); toast('Descargada: ' + t.title); if (!dlg.open) repinta(); } catch (x) { toast(x.message); } }); },
-  'm-quitadesc': () => { const t = mt.t, mio = t.id.startsWith('mp:'); confirma(mio ? '¿Borrar este MP3?' : '¿Quitar la descarga?', mio ? 'Se borrará de FRONTEALO y de tus listas. El archivo original no se toca.' : 'Podrás seguir escuchándola con conexión.', mio ? 'Borrar' : 'Quitar', async () => { await X.quitar(t.id); repinta(); }); },
+  bajardisco: async b => { const ts = (await F.iaAlbum(b.dataset.id)).tracks.filter(t => !X.descargada(t.id)); if (!ts.length) return toast('Ya está descargado'); dialogo('¿Quieres descargar este disco?', `<p class="mu">Se guardarán ${nC(ts.length)} en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { b.disabled = true; let n = 0; for (const t of ts) { b.textContent = `Descargando ${n + 1} de ${ts.length}`; try { await X.descargar(t); n++; pintaBaja(t); } catch (x) { toast(x.message); break; } } b.disabled = false; b.textContent = 'Descargar disco'; if (n === ts.length) toast('Disco descargado'); if (b.isConnected) repinta(); }); },
+  'm-baja-audio': () => pideBajar(mt.t),
+  'm-quitadesc': () => pideQuitar(mt.t),
+  bajafila: (b, l) => { const t = ctxs[l.dataset.c].ts[l.dataset.i]; X.descargada(t.id) ? pideQuitar(t) : pideBajar(t); },
+  bajaactual: () => { const t = R.actual(); if (!t) return; X.descargada(t.id) ? pideQuitar(t) : pideBajar(t); },
+  musicactual: () => { R.pausar(); abreMusic(R.actual(), true); },
   'm-ytm': () => { R.pausar(); abreMusic(mt.t, true); },
   destino: b => { R.pausar(); S.settings.destino = b.dataset.d; D.guardar(); escena(); repinta(); toast(b.dataset.d === 'music' ? 'Las canciones se abrirán en la web de YouTube Music' : 'Las canciones sonarán en FRONTEALO'); },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
