@@ -77,7 +77,7 @@ export function exportar() {
 }
 const str = (x, n = 300) => typeof x === 'string' ? x.slice(0, n) : '';
 const url = x => /^https:\/\//.test(x) ? str(x, 600) : '';
-const ID = /^(im:[a-z0-9]{2,20}|yt:[\w-]{11}|ia:[^\s/]+\/.+)$/;
+const ID = /^(mp:[a-f0-9]{20}|im:[a-z0-9]{2,20}|yt:[\w-]{11}|ia:[^\s/]+\/.+)$/;
 export function importar(texto) {
   const d = JSON.parse(texto);
   if (d?.app !== 'frontealo' || typeof d.tracks !== 'object') throw new Error('Ese archivo no es una copia de FRONTEALO');

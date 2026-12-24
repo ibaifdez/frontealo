@@ -1,6 +1,7 @@
 import { S, pista, recordar, guardar } from './store.js';
 import { iaAudio } from './sources.js';
 import { resolver } from './importar.js';
+import { descargada, audioDe } from './descargas.js';
 
 const oyentes = new Set();
 export const alPlayer = f => oyentes.add(f);
@@ -8,11 +9,11 @@ const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
 export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
 export const Q = () => S.queue;
 export const actual = () => pista(Q().items[Q().idx]?.id);
-const esYT = t => !t?.id.startsWith('ia:'); // YouTube o importada (que se busca en YouTube)
+const esYT = t => !/^(ia|mp):/.test(t?.id || ''); // YouTube o importada (que se busca en YouTube)
 
 // ---- motor de audio (música libre)
 const audio = new Audio(); audio.preload = 'auto';
-let motor = null, oido = 0, contada = false, ultimo = 0, errores = 0, cargada = null;
+let local = null, motor = null, oido = 0, contada = false, ultimo = 0, errores = 0, cargada = null;
 audio.ontimeupdate = () => motor === 'ia' && tick(audio.currentTime, audio.duration);
 audio.onplaying = () => motor === 'ia' && estado(true);
 audio.onpause = () => motor === 'ia' && !audio.ended && estado(false);
@@ -57,7 +58,7 @@ let previa = null;
 function prepara() {
   const q = Q(); if (q.repeat === 'one') return;
   const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && (!document.hidden || !esYT(t))) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
-  if (!n || esYT(n) || n.id === cargada || previa?.id === n.id) return;
+  if (!n || esYT(n) || descargada(n.id) || n.id.startsWith('mp:') || n.id === cargada || previa?.id === n.id) return;
   const a = new Audio(); a.preload = 'auto'; a.muted = true; a.src = iaAudio(n); previa = { id: n.id, a };
 }
 function anota() { if (contada) { const h = S.history.at(-1); if (h && h.id === cargada) { h.s = Math.round(oido); guardar(); } } }
@@ -85,10 +86,17 @@ async function cargar(play = true) {
     }
     try { const y = await youtube(); if (cargada !== t.id || motor !== 'yt') return;
       volumen(S.settings.volume); play ? y.loadVideoById(t.id.slice(3)) : y.cueVideoById(t.id.slice(3));
+      // En iPhone el primer vídeo no arranca solo: hay que tocarlo.
+      const id = t.id; if (play) setTimeout(() => { if (cargada === id && motor === 'yt' && !P.playing && [-1, 5].includes(y.getPlayerState?.())) { P.cargando = false; avisa('estado'); avisa('toca'); } }, 3500);
     } catch (e) { fallo(e.message); }
   } else {
     motor = 'ia'; ytp?.stopVideo?.(); avisa('pista');
-    audio.src = iaAudio(t); volumen(S.settings.volume);
+    if (descargada(t.id) || t.id.startsWith('mp:')) {
+      audio.pause(); const b = await audioDe(t.id).catch(() => null); if (cargada !== t.id) return;
+      if (!b) return fallo('Este MP3 está guardado en otro dispositivo');
+      if (local) URL.revokeObjectURL(local); audio.src = local = URL.createObjectURL(b);
+    } else audio.src = iaAudio(t);
+    volumen(S.settings.volume);
     if (play) audio.play().catch(e => { if (e.name === 'NotAllowedError') estado(false); });
   }
   sesion(); guardar();

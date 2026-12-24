@@ -1,4 +1,4 @@
-import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js';
+import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,7 +24,7 @@ function filas(ts, x = {}) {
   return `<ul class="lista">${ts.map((t, i) => { const a = enlaceArt(t); return `<li class="t" data-id="${e(t.id)}" data-c="${c}" data-i="${i}">
 <button class="pt" data-act="tocar" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art || 'icons/marca.png')}" alt="" loading="lazy">${ic('play')}</button>
 <div class="tx"><b title="${e(t.title)}">${e(t.title)}</b><span>${a ? `<a href="${e(a)}">${e(t.artist)}</a>` : e(t.artist)}</span></div>
-<span class="fu">${{ yt: 'YouTube', ia: 'Libre' }[t.id.slice(0, 2)] || 'Importada'}</span><time>${t.dur ? hms(t.dur) : ''}</time>
+<span class="fu">${X.descargada(t.id) && t.id.startsWith('ia:') ? 'Descargada' : { yt: 'YouTube', ia: 'Libre', mp: 'Tu MP3' }[t.id.slice(0, 2)] || 'Importada'}</span><time>${t.dur ? hms(t.dur) : ''}</time>
 <span class="fila" style="gap:0;flex-wrap:nowrap">${bi('gusta', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id))}${bi('menu', 'pts', 'Más opciones')}</span></li>`; }).join('')}</ul>`;
 }
 const carta = c => { const k = cartas.push(c) - 1; const cu = `<div class="pw">${img(c.art, 'port')}`; const pl = `<button class="play" data-act="cartaplay" data-k="${k}" aria-label="Reproducir ${e(c.title)}">${ic('play')}</button>`;
@@ -93,14 +93,16 @@ V.artista = a => { view.innerHTML = `<h1>${e(a)}</h1><h2>Discos</h2><div id="res
 V.canal = (id, n) => { view.innerHTML = `<h1>${e(n)}</h1><h2>Últimos vídeos</h2><div id="res">${CARGA}</div>`; hueco('res', async () => { if (!F.hayClave()) return avisoClave(); const ts = await F.ytCanal(id); return acciones() + filas(ts); }); };
 const acciones = (x = '') => `<div class="fila" style="margin-bottom:14px"><button class="btn pri" data-act="todo">Reproducir</button><button class="btn" data-act="barajar">Aleatorio</button>${x}</div>`;
 V.disco = id => { view.innerHTML = `<div id="res">${CARGA}</div>`; hueco('res', async () => { const a = await F.iaAlbum(id), g = S.albums.some(x => x.id === id), s = a.tracks.reduce((n, t) => n + t.dur, 0);
-  return `<div class="cab">${img(a.art, 'port')}<div><span class="mu">Disco${a.year ? ' · ' + e(a.year) : ''}</span><h1>${e(a.title)}</h1><p><a href="#/artista/${enc(a.artist)}">${e(a.artist)}</a> <span class="mu">· ${nC(a.tracks.length)} · ${largo(s)}</span></p></div></div>${acciones(`<button class="btn" data-act="guardaralbum" data-id="${e(id)}">${g ? 'Quitar de la biblioteca' : 'Guardar disco'}</button>`)}${filas(a.tracks)}
+  return `<div class="cab">${img(a.art, 'port')}<div><span class="mu">Disco${a.year ? ' · ' + e(a.year) : ''}</span><h1>${e(a.title)}</h1><p><a href="#/artista/${enc(a.artist)}">${e(a.artist)}</a> <span class="mu">· ${nC(a.tracks.length)} · ${largo(s)}</span></p></div></div>${acciones(`<button class="btn" data-act="guardaralbum" data-id="${e(id)}">${g ? 'Quitar de la biblioteca' : 'Guardar disco'}</button><button class="btn" data-act="bajardisco" data-id="${e(id)}">Descargar disco</button>`)}${filas(a.tracks)}
 <p class="mu peq" style="margin-top:20px">${a.license ? `<a class="lk" href="${e(a.license)}" target="_blank" rel="noopener">Licencia Creative Commons</a> · ` : ''}<a class="lk" href="https://archive.org/details/${enc(id)}" target="_blank" rel="noopener">Ver en Internet Archive</a></p>`; }); };
 V.megusta = () => { const ts = D.pistas(S.likes); view.innerHTML = `<h1>Me gusta</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)}</p>${ts.length ? acciones() + filas(ts) : vacio('Aún no hay canciones', 'Toca el corazón de una canción y aparecerá aquí.')}`; };
+const megas = n => n < 1e6 ? Math.ceil(n / 1e3) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : (n / 1e9).toFixed(2).replace('.', ',') + ' GB';
+V.descargadas = () => { const ts = D.pistas(X.ids()); view.innerHTML = `<h1>Descargadas</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)} · ${megas(X.ocupado())} en este dispositivo. Suenan sin conexión y con la pantalla apagada.</p>${ts.length ? acciones('<button class="btn" data-act="mismp3">Añadir mis MP3</button>') + filas(ts) : vacio('Aún no hay descargas', 'Descarga música libre desde el botón de los tres puntos, o añade los MP3 que ya tengas.', '<button class="btn pri" data-act="mismp3">Añadir mis MP3</button>')}`; };
 V.biblioteca = (fid = '') => {
   const f = S.folders.find(x => x.id === fid), ls = S.playlists.filter(p => (p.folder || '') === (f ? fid : '') || (!f && !S.folders.some(x => x.id === p.folder)));
   view.innerHTML = `${f ? '<a class="mu" href="#/biblioteca">Biblioteca</a>' : ''}<h1>${f ? e(f.name) : 'Biblioteca'}</h1><div class="fila" style="margin:16px 0 22px"><button class="btn pri" data-act="nuevalista" data-f="${e(fid)}">Nueva lista</button>${f ? `<button class="btn" data-act="editcarpeta" data-id="${e(fid)}">Cambiar nombre</button><button class="btn mal" data-act="borrarcarpeta" data-id="${e(fid)}">Eliminar carpeta</button>` : '<button class="btn" data-act="nuevacarpeta">Nueva carpeta</button>'}</div>
 ${!f && S.folders.length ? `<div class="fila" style="margin-bottom:22px">${S.folders.map(x => `<a class="btn fila" href="#/biblioteca/${e(x.id)}">${ic('carp')}${e(x.name)} <span class="mu">${S.playlists.filter(p => p.folder === x.id).length}</span></a>`).join('')}</div>` : ''}
-${rejilla([...(f ? [] : [{ title: 'Me gusta', sub: nC(S.likes.length), href: '#/megusta', play: () => D.pistas(S.likes) }]), ...ls.map(deLista)])}${f && !ls.length ? vacio('Carpeta vacía', 'Crea una lista aquí o mueve una desde «Editar».') : ''}
+${rejilla([...(f ? [] : [{ title: 'Me gusta', sub: nC(S.likes.length), href: '#/megusta', play: () => D.pistas(S.likes) }, { title: 'Descargadas', sub: nC(X.ids().length), href: '#/descargadas', play: () => D.pistas(X.ids()) }]), ...ls.map(deLista)])}${f && !ls.length ? vacio('Carpeta vacía', 'Crea una lista aquí o mueve una desde «Editar».') : ''}
 ${!f && S.albums.length ? `<h2>Discos guardados</h2>${rejilla(S.albums.map(deAlbum))}` : ''}`;
 };
 V.lista = id => { const p = D.lista(id); if (!p) return location.hash = '#/biblioteca'; const ts = D.pistas(p.tracks), c = deLista(p);
@@ -137,7 +139,8 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Borrar todo</h2><p>Elimina tus listas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
+<section><h2>Versión</h2><p>FRONTEALO 5 · se actualiza sola.</p></section>
+<section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
 const ATAJOS = [['Espacio', 'reproducir'], ['← →', '10 segundos'], ['Mayús + ← →', 'cambiar canción'], ['↑ ↓', 'volumen'], ['M', 'silencio'], ['L', 'me gusta'], ['S', 'aleatorio'], ['R', 'repetir'], ['/', 'buscar']];
@@ -146,7 +149,7 @@ const ATAJOS = [['Espacio', 'reproducir'], ['← →', '10 segundos'], ['Mayús 
 const NAV = [['', 'inicio', 'Inicio'], ['buscar', 'buscar', 'Buscar'], ['biblioteca', 'biblio', 'Biblioteca'], ['onda', 'onda', 'Tu onda'], ['ajustes', 'ajustes', 'Ajustes']];
 function pinta(sube = true) {
   turno++; ctxs = []; cartas = []; cierraMenu(); let a; try { a = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); } catch { a = ['']; }
-  const [r, ...x] = a, z = ['lista', 'megusta', 'disco'].includes(r) ? 'biblioteca' : ['genero', 'artista', 'canal'].includes(r) ? 'buscar' : r;
+  const [r, ...x] = a, z = ['lista', 'megusta', 'descargadas', 'disco'].includes(r) ? 'biblioteca' : ['genero', 'artista', 'canal'].includes(r) ? 'buscar' : r;
   $('#nav').innerHTML = `<a class="logo" href="#/" aria-label="FRONTEALO, inicio"><img src="icons/marca.png" alt="FRONTEALO"></a>` + NAV.map(([h, i, n]) => `<a href="#/${h}" ${h === z ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
   (Object.hasOwn(V, r) ? V[r] : V[''])(...x); if (sube) view.scrollTop = 0; marcar();
 }
@@ -178,14 +181,14 @@ function cola() {
 let oculto = false;
 function pestana() {
   const y = !!R.actual()?.id.startsWith('yt:'), st = $('#stage'), b = $('#vidtab'); st.classList.toggle('esyt', y); st.classList.toggle('yt', y && !oculto);
-  b.innerHTML = ic(oculto ? 'arr' : 'aba') + (oculto ? 'Mostrar vídeo y seguir' : 'Ocultar vídeo y pausar'); b.setAttribute('aria-expanded', !oculto);
+  b.innerHTML = `<i>${ic(oculto ? 'arr' : 'aba')}</i>` + (oculto ? 'Mostrar vídeo y seguir' : 'Ocultar vídeo y pausar'); b.setAttribute('aria-expanded', !oculto);
 }
 function escena() {
   const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); oculto = false; pestana();
   $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); cola(); tiempo(); marcar();
 }
-R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
+R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'toca') { if (!oculto) toast('Toca el vídeo para empezar'); } else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
 new ResizeObserver(dibuja).observe($('#onda'));
 
 // ---------- diálogos y menú
@@ -201,7 +204,9 @@ let mt = null;
 function menu(btn, t, ctx, i) {
   mt = { t, ctx, i }; const m = $('#menu'), o = [['m-sig', 'Reproducir a continuación'], ['m-cola', 'Añadir a la cola'], ['m-lista', 'Añadir a una lista']];
   if (ctx?.lista) { if (i > 0) o.push(['m-sube', 'Mover hacia arriba']); if (i < ctx.ts.length - 1) o.push(['m-baja', 'Mover hacia abajo']); o.push(['m-quita', 'Quitar de esta lista']); }
-  if (t.albumId) o.push(['m-disco', 'Ir al disco']); if (!t.id.startsWith('im:')) o.push(['m-copia', 'Copiar enlace']);
+  if (t.albumId) o.push(['m-disco', 'Ir al disco']); if (X.descargada(t.id)) o.push(['m-quitadesc', t.id.startsWith('mp:') ? 'Borrar este MP3' : 'Quitar descarga']); else if (t.id.startsWith('ia:')) o.push(['m-baja-audio', 'Descargar']);
+  if (t.id.startsWith('yt:')) o.push(['m-ytm', 'Abrir en YouTube Music']);
+  if (!/^(im|mp):/.test(t.id)) o.push(['m-copia', 'Copiar enlace']);
   m.innerHTML = o.map(([a, n]) => `<button class="op" role="menuitem" data-act="${a}">${n}</button>`).join(''); m.hidden = false; const b = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, b.bottom + m.offsetHeight > innerHeight ? b.top - m.offsetHeight : b.bottom) + 'px'; m.firstElementChild.focus();
 }
 function pideArchivo(accept, varios) { return new Promise(ok => { const f = $('#file'); f.multiple = !!varios; f.accept = accept; f.value = ''; f.onchange = () => { ok(varios ? [...f.files] : f.files[0]); f.multiple = false; }; f.click(); }); }
@@ -228,6 +233,11 @@ const A = {
   borrarcuenta: () => dialogo('¿Borrar tu cuenta?', '<p class="mu">Se eliminan tu cuenta, tus listas y tus estadísticas en todos los dispositivos. No se puede deshacer.</p><label for="d-k">Escribe tu contraseña</label><input id="d-k" type="password" name="k" autocomplete="current-password">', 'Borrar cuenta', async d => { try { R.pausar(); await C.borrarCuenta(d.k); } catch (x) { toast(x.message); } }, true),
   copiar: async b => { const i = b.parentElement.querySelector('input'); i.select(); i.setSelectionRange(0, 999); let ok; try { await navigator.clipboard.writeText(i.value); ok = true; } catch { ok = document.execCommand('copy'); } b.textContent = ok ? 'Copiado ✓' : 'Copiar'; toast(ok ? 'Copiado' : 'Mantén pulsado el texto para copiarlo'); setTimeout(() => { b.textContent = 'Copiar'; }, 2000); },
   traerlistas: async () => { const fs = await pideArchivo('.json,application/json', true); if (!fs.length) return; try { const r = await importarListas(fs); toast(`Importado: ${r.listas} ${r.listas === 1 ? 'lista' : 'listas'} y ${r.gustas} me gusta`); location.hash = '#/biblioteca'; } catch (x) { toast(x.message); } },
+  mismp3: async () => { const fs = await pideArchivo('audio/*,.mp3,.m4a', true); if (!fs.length) return; toast('Añadiendo…'); try { const r = await X.anadirMios(fs); toast(`${r.n === 1 ? 'Añadida' : 'Añadidas'} ${nC(r.n)}${r.mal ? `. ${r.mal} no se ${r.mal === 1 ? 'puede' : 'pueden'} abrir` : ''}`); } catch (x) { toast(x.message); } repinta(); },
+  bajardisco: async b => { const ts = (await F.iaAlbum(b.dataset.id)).tracks.filter(t => !X.descargada(t.id)); if (!ts.length) return toast('Ya está descargado'); dialogo('¿Quieres descargar este disco?', `<p class="mu">Se guardarán ${nC(ts.length)} en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { b.disabled = true; let n = 0; for (const t of ts) { b.textContent = `Descargando ${n + 1} de ${ts.length}`; try { await X.descargar(t); n++; } catch (x) { toast(x.message); break; } } b.disabled = false; b.textContent = 'Descargar disco'; if (n === ts.length) toast('Disco descargado'); if (b.isConnected) repinta(); }); },
+  'm-baja-audio': () => { const t = mt.t; dialogo('¿Quieres descargar esta canción?', `<p class="mu">«${e(t.title)}» se guardará en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { toast('Descargando…'); try { await X.descargar(t); toast('Descargada: ' + t.title); if (!dlg.open) repinta(); } catch (x) { toast(x.message); } }); },
+  'm-quitadesc': () => { const t = mt.t, mio = t.id.startsWith('mp:'); confirma(mio ? '¿Borrar este MP3?' : '¿Quitar la descarga?', mio ? 'Se borrará de FRONTEALO y de tus listas. El archivo original no se toca.' : 'Podrás seguir escuchándola con conexión.', mio ? 'Borrar' : 'Quitar', async () => { await X.quitar(t.id); repinta(); }); },
+  'm-ytm': () => { R.pausar(); window.open('https://music.youtube.com/watch?v=' + mt.t.id.slice(3), '_blank', 'noopener'); },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
   fuente: b => { fuente = b.dataset.f; const v = $('#q').value.trim(); irBuscar(v); }, periodo: b => { periodo = b.dataset.p; repinta(); },
   masgen: async b => { b.disabled = true; try { const p = +b.dataset.p, as = await F.iaGenero(b.dataset.g, p); $('#res .grid')?.insertAdjacentHTML('beforeend', as.map(x => carta(deAlbum(x))).join('')); b.dataset.p = p + 1; b.disabled = false; if (!as.length) b.remove(); } catch (x) { b.disabled = false; toast(x.message); } },
@@ -245,7 +255,7 @@ const A = {
   quitarclave: () => { D.clave.set(''); pinta(); toast('Clave eliminada'); },
   exportar: () => { const u = URL.createObjectURL(new Blob([D.exportar()], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `frontealo-copia-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); },
   importar: async () => { const f = await pideArchivo('.json,application/json'); if (!f) return; try { await D.importar(await f.text()); toast('Copia importada'); location.hash = '#/biblioteca'; } catch (x) { toast(x instanceof SyntaxError ? 'Ese archivo no es una copia de FRONTEALO' : x.message); } },
-  borrartodo: () => confirma('¿Borrar todos tus datos?', 'No se puede deshacer. Exporta antes una copia si quieres conservarlos.', 'Borrar todo', async () => { R.pausar(); await D.borrarTodo(); if (C.usuario) await C.sincronizar(); location.hash = '#/'; location.reload(); }),
+  borrartodo: () => confirma('¿Borrar todos tus datos?', 'No se puede deshacer. Exporta antes una copia si quieres conservarlos.', 'Borrar todo', async () => { R.pausar(); await X.vaciar(); await D.borrarTodo(); if (C.usuario) await C.sincronizar(); location.hash = '#/'; location.reload(); }),
   'm-sig': () => { R.encolar([mt.t], true); toast('Sonará a continuación'); }, 'm-cola': () => { R.encolar([mt.t]); toast('Añadida a la cola'); }, 'm-lista': () => anadirA([mt.t]), 'm-disco': () => { location.hash = '#/disco/' + enc(mt.t.albumId); },
   'm-quita': () => { const p = D.lista(mt.ctx.lista); p.tracks = p.tracks.filter(x => x !== mt.t.id); D.guardar(); repinta(); }, 'm-sube': () => mueve(-1), 'm-baja': () => mueve(1),
   'm-copia': async () => { const t = mt.t; try { await navigator.clipboard.writeText(t.id.startsWith('yt:') ? 'https://www.youtube.com/watch?v=' + t.id.slice(3) : 'https://archive.org/details/' + enc(t.albumId)); toast('Enlace copiado'); } catch { toast('El navegador no deja copiar'); } }
@@ -269,8 +279,16 @@ document.addEventListener('keydown', ev => {
 
 D.alFallar(() => toast('No se han podido guardar los cambios en este dispositivo'));
 const uid = await C.iniciar();
+await X.iniciar().catch(() => {});
 try { await D.abrir(uid); } catch { toast('Este navegador no permite guardar datos'); }
 C.abrirPuerta(); D.alCambiarFuera(repinta); escena(); pinta();
-C.empezarSync(q => { if (q === 'sync') { const s = $('#sinc'); if (s) s.textContent = sinc(); } else if (!dlg.open && !document.activeElement?.matches('input')) { repinta(); cola(); controles(); } }, () => R.Q().items.map(x => x.id));
+C.empezarSync(q => { if (q === 'sync') { const s = $('#sinc'); if (s) s.textContent = sinc(); } else if (!dlg.open && !document.activeElement?.matches('input')) { repinta(); cola(); controles(); } }, () => [...R.Q().items.map(x => x.id), ...X.ids()]);
  F.refrescarYT().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Actualización automática: si hay versión nueva y no suena nada, se recarga sola; si no, al pausar.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker; let nueva = false, habia = !!sw.controller;
+  const aplica = () => { if (nueva && !P.playing && !P.cargando && !dlg.open && !document.activeElement?.matches('input')) { nueva = false; D.guardarYa().finally(() => location.reload()); } };
+  sw.addEventListener('controllerchange', () => { if (habia) { nueva = true; aplica(); } habia = true; });
+  R.alPlayer(k => k === 'estado' && setTimeout(aplica, 1500));
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { const mira = () => { if (!document.hidden) { r.update().catch(() => {}); aplica(); } }; document.addEventListener('visibilitychange', mira); setInterval(mira, 1800000); }).catch(() => {});
+}
