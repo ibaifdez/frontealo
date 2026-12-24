@@ -43,11 +43,21 @@ function tick(t, d) {
   const paso = t - ultimo; ultimo = t;
   if (P.playing && paso > 0 && paso < 2.5) oido += paso;
   P.time = t; if (d && isFinite(d)) P.dur = d;
+  miraTimer(); if (motor === 'ia' && P.dur && P.dur - t < 40) prepara();
   const a = actual();
   if (a && !a.dur && P.dur) { a.dur = Math.round(P.dur); guardar(); }
   if (!contada && a && (oido >= 30 || (P.dur > 5 && oido >= P.dur / 2))) { contada = true; S.history.push({ id: a.id, at: Date.now(), s: Math.round(oido) }); }
   else if (contada && Math.floor(oido) % 10 === 0) anota();
   avisa('tiempo');
+}
+// Con la pantalla apagada, un silencio largo entre canciones puede hacer que el móvil duerma la app:
+// la siguiente se descarga antes de que acabe esta.
+let previa = null;
+function prepara() {
+  const q = Q(); if (q.repeat === 'one') return;
+  const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && (!document.hidden || !esYT(t))) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
+  if (!n || esYT(n) || n.id === cargada || previa?.id === n.id) return;
+  const a = new Audio(); a.preload = 'auto'; a.muted = true; a.src = iaAudio(n); previa = { id: n.id, a };
 }
 function anota() { if (contada) { const h = S.history.at(-1); if (h && h.id === cargada) { h.s = Math.round(oido); guardar(); } } }
 function fallo(msg) {
@@ -93,6 +103,11 @@ export function alternar() {
 export const pausar = () => P.playing && alternar();
 export function siguiente(auto) {
   const q = Q(); if (!q.items.length) return;
+  // YouTube no puede sonar en segundo plano: con la app oculta se pasa a la siguiente canción libre.
+  if (auto && motor === 'ia' && document.hidden) {
+    const vale = x => !esYT(pista(x.id)), j = q.items.findIndex((x, i) => i > q.idx && vale(x)), k = j < 0 && q.repeat === 'all' ? q.items.findIndex(vale) : j;
+    if (k >= 0) { q.idx = k; return cargar(); }
+  }
   if (q.idx < q.items.length - 1) q.idx++;
   else if (q.repeat === 'all' || !auto) q.idx = 0;
   else { P.playing = false; P.time = 0; cargada = null; return avisa('estado'); }
@@ -102,7 +117,7 @@ export function anterior() { if (P.time > 4 || Q().idx <= 0) return irA(0); Q().
 export function irA(s) {
   s = Math.max(0, Math.min(s, P.dur || 0)); if (cargada == null) return;
   if (motor === 'ia') audio.currentTime = s; else ytp?.seekTo?.(s, true);
-  P.time = ultimo = s; avisa('tiempo');
+  P.time = ultimo = s; avisa('tiempo'); posicion();
 }
 export function volumen(v) {
   S.settings.volume = v; audio.volume = v; ytp?.setVolume?.(v * 100); if (v > 0) ytp?.unMute?.(); guardar(); avisa('volumen');
@@ -137,16 +152,18 @@ export function vaciarCola() { const q = Q(); q.items = q.items.slice(0, q.idx +
 export function ponerTimer(min) {
   quitarTimer();
   if (min === 'fin') P.timer = { fin: true };
-  else P.timer = { hasta: Date.now() + min * 6e4, id: setInterval(() => { if (Date.now() >= P.timer.hasta) { quitarTimer(); pausar(); } avisa('timer'); }, 1000) };
+  else P.timer = { hasta: Date.now() + min * 6e4, id: setInterval(() => { miraTimer(); avisa('timer'); }, 1000) };
   avisa('timer');
 }
+function miraTimer() { if (P.timer?.hasta && Date.now() >= P.timer.hasta) { quitarTimer(); pausar(); } }
 export function quitarTimer() { clearInterval(P.timer?.id); P.timer = null; avisa('timer'); }
 
 // ---- controles del sistema (pantalla de bloqueo, auriculares)
 function sesion() {
   const m = navigator.mediaSession, t = actual(); if (!m || !t || motor !== 'ia') return;
   m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: t.art }] : [] });
-  m.playbackState = P.playing ? 'playing' : 'paused';
+  m.playbackState = P.playing || P.cargando ? 'playing' : 'paused'; posicion();
 }
-if ('mediaSession' in navigator) for (const [a, f] of Object.entries({ play: alternar, pause: alternar, nexttrack: () => siguiente(), previoustrack: anterior, seekto: e => irA(e.seekTime) }))
+function posicion() { if (motor === 'ia' && P.dur) try { navigator.mediaSession.setPositionState({ duration: P.dur, position: Math.min(P.time, P.dur), playbackRate: 1 }); } catch {} }
+if ('mediaSession' in navigator) for (const [a, f] of Object.entries({ play: () => P.playing || alternar(), pause: pausar, nexttrack: () => siguiente(document.hidden), previoustrack: anterior, seekto: e => irA(e.seekTime) }))
   try { navigator.mediaSession.setActionHandler(a, f); } catch {}
