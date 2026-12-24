@@ -74,7 +74,7 @@ const PLAY = '<svg viewBox="0 0 24 24"><path class="ll" d="M7 4.5v15l12-7.500z"/
 const MOTIVOS = { 2: 'ID no válido', 5: 'Error del reproductor', 100: 'No existe o es privado', 101: 'No permite reproducirse en otras webs', 150: 'No permite reproducirse en otras webs', 153: 'La web no se identifica (ábrela con http, no como archivo)' };
 const CALIDADES = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p', hd1440: '1440p', hd2160: '4K', highres: 'Máxima', default: 'Automática', auto: 'Automática' };
 const datos = {}, malos = new Map();
-let player, listo = false, idx = 0, quiere = false, arrastra = false, velocidad = 1, vigila;
+let player, listo = false, idx = 0, quiere = false, arrastra = false, velocidad = 1, vigila, anuncio = false, antes = 0;
 
 const hms = s => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const avisa = t => { $('aviso').textContent = t || ''; };
@@ -98,6 +98,10 @@ function pintaActual() {
 function pintaBoton(suena) { $('play').innerHTML = suena ? PAUSA : PLAY; $('play').setAttribute('aria-label', suena ? 'Pausar' : 'Reproducir'); }
 function pintaTiempo() {
   if (!listo) return; const d = player.getDuration?.() || 0, t = player.getCurrentTime?.() || 0;
+  // Durante un anuncio el estado es «sin empezar» pero el tiempo avanza: es el del anuncio, no el de la canción.
+  const era = anuncio; anuncio = player.getPlayerState?.() === -1 && t > 0 && t !== antes; antes = t;
+  if (anuncio) { clearTimeout(vigila); if (!era) { pintaBoton(true); avisa('Anuncio de YouTube: la canción empieza al terminar'); } $('ahora').textContent = '0:00'; $('barra').value = 0; $('barra').disabled = true; return; }
+  if (era) { avisa(); pintaBoton(player.getPlayerState() === YT.PlayerState.PLAYING); }
   $('total').textContent = hms(d); $('barra').disabled = !d;
   if (!arrastra) { $('ahora').textContent = hms(t); $('barra').value = d ? t / d * 1000 : 0; }
 }
@@ -117,7 +121,7 @@ function busca(paso, vuelta) {
 function salta(paso) { const i = busca(paso, true); i < 0 ? avisa('No queda ningún vídeo que se pueda reproducir') : ir(i, quiere); }
 function alternar() {
   if (!listo) return; const e = player.getPlayerState();
-  if (e === YT.PlayerState.PLAYING || e === YT.PlayerState.BUFFERING) { quiere = false; player.pauseVideo(); }
+  if (anuncio || e === YT.PlayerState.PLAYING || e === YT.PlayerState.BUFFERING) { quiere = false; player.pauseVideo(); }
   else if (malos.has(VIDEOS[idx])) { quiere = true; salta(1); } else { quiere = true; avisa(); player.playVideo(); }
 }
 

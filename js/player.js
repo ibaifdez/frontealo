@@ -93,7 +93,8 @@ async function cargar(play = true) {
     try { const y = await youtube(); if (cargada !== t.id || motor !== 'yt') return;
       volumen(S.settings.volume); play ? y.loadVideoById(t.id.slice(3)) : y.cueVideoById(t.id.slice(3));
       // En iPhone el primer vídeo no arranca solo: hay que tocarlo.
-      const id = t.id; if (play) setTimeout(() => { if (cargada === id && motor === 'yt' && !P.playing && [-1, 5].includes(y.getPlayerState?.())) { P.cargando = false; avisa('estado'); avisa('toca'); } }, 3500);
+      const id = t.id; if (play) setTimeout(() => { if (cargada === id && motor === 'yt' && !P.playing && [-1, 5].includes(y.getPlayerState?.()) && !(y.getCurrentTime?.() > .5)) { // si el tiempo avanza, es un anuncio
+        P.cargando = false; avisa('estado'); avisa('toca'); } }, 3500);
     } catch (e) { fallo(e.message); }
   } else {
     motor = 'ia'; ytp?.stopVideo?.(); avisa('pista');
