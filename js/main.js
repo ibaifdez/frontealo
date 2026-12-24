@@ -167,7 +167,7 @@ ${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en l
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 18 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 19 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -251,11 +251,13 @@ let cover;
 async function traeDrive(solo) {
   if (trayendo) return solo || toast('Ya se está trayendo tu música'); trayendo = true; mirado = Date.now(); if (!solo) toast('Mirando tu carpeta de Drive…');
   const alDia = () => { if (/^#\/lista\//.test(location.hash) && !$('dialog[open]') && !document.activeElement?.matches('input')) repinta(); };
+  // Las de FAMOSA ocupan también su sitio en las demás listas, aunque la vez anterior se cortara a medias.
+  const casa = () => { const ids = D.lista(G.FAMOSA)?.tracks.filter(X.descargada) || []; for (const p of S.playlists) if (p.id !== G.FAMOSA) X.ponEnLista(p, ids, id => D.pistas([id])[0], true); };
   try {
     const r = await G.nuevas(), ids = []; let mal = 0;
-    if (!r.faltan.length) { if (!solo) { alDia(); toast(r.total ? 'FAMOSA está al día' : 'Tu carpeta FRONTEALO aún no tiene música'); } return; }
+    if (!r.faltan.length) { casa(); if (!solo) { alDia(); toast(r.total ? 'FAMOSA está al día' : 'Tu carpeta FRONTEALO aún no tiene música'); } return; }
     for (const f of r.faltan) { toast(`Trayendo ${ids.length + mal + 1} de ${r.faltan.length}. Deja la app abierta…`); const id = await G.trae(f); if (id) { ids.push(id); alDia(); } else mal++; }
-    for (const p of S.playlists) if (p.id !== G.FAMOSA) X.ponEnLista(p, ids, id => D.pistas([id])[0], true);
+    casa();
     alDia(); toast(`${nC(ids.length)} en FAMOSA${mal ? `. ${mal} no se ${mal === 1 ? 'puede' : 'pueden'} abrir` : ''}`);
   } catch (x) { alDia(); toast(x.message); } finally { trayendo = false; }
 }
