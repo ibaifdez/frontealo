@@ -51,5 +51,5 @@ export async function trae(f) {
   const b = await (await pide(`${API}/${encodeURIComponent(f.id)}?alt=media`)).blob();
   const r = await X.anadirMios([new File([b], f.name, { type: f.mimeType.startsWith('audio/') ? f.mimeType : 'audio/mpeg' })]); if (!r.ids.length) return false;
   const p = lista(FAMOSA), h = lee(localStorage, KH) || {}; h[f.id] = r.ids[0]; localStorage.setItem(KH, JSON.stringify(h));
-  if (p && !p.tracks.includes(r.ids[0])) p.tracks.push(r.ids[0]); guardar(); return true;
+  if (p && !p.tracks.includes(r.ids[0])) p.tracks.push(r.ids[0]); guardar(); return r.ids[0];
 }

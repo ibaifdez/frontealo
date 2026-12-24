@@ -59,15 +59,15 @@ export async function anadirMios(fs) {
   }
   guardar(); return { n, mal, ids };
 }
-// Pone los MP3 del usuario en una lista: ocupan el sitio de la misma canción o, si no está, van al final.
+// Pone los MP3 del usuario en una lista: ocupan el sitio de la misma canción o, si no está, van al final (salvo con «soloCasan»).
 const llano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-export function ponEnLista(p, ids, pista) {
+export function ponEnLista(p, ids, pista, soloCasan) {
   let casan = 0;
   for (const id of ids) {
     if (p.tracks.includes(id)) continue;
     const m = pista(id), mt = llano(m.title), todo = ` ${llano(m.artist)} ${mt} `;
     const i = p.tracks.findIndex(x => { if (x.startsWith('mp:')) return false; const t = pista(x); return t && mt && llano(t.title) === mt && t.artist.split(/,|&/).some(a => llano(a) && todo.includes(` ${llano(a)} `)); });
-    if (i < 0) p.tracks.push(id); else { p.tracks[i] = id; casan++; }
+    if (i < 0) { if (!soloCasan) p.tracks.push(id); } else { p.tracks[i] = id; casan++; }
   }
   guardar(); return casan;
 }

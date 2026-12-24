@@ -15,7 +15,7 @@ const I = { inicio: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', buscar: '<circle
   arr: '<path d="M6 15l6-6 6 6"/>', aba: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', carp: '<path d="M3 6h6l2 3h10v10H3z"/>', disco: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>' };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const bi = (act, n, txt, on, x = '') => `<button class="ic ${on ? 'on' : ''}" data-act="${act}" title="${e(txt)}" aria-label="${e(txt)}" ${on == null ? '' : `aria-pressed="${!!on}"`} ${x}>${ic(n)}</button>`;
-let trayendo = false, tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('ve'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('ve'), 3200); };
+let trayendo = false, mirado = 0, tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('ve'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('ve'), 3200); };
 
 // ---------- piezas
 let ctxs = [], cartas = [];
@@ -131,9 +131,9 @@ ${!f && S.folders.length ? `<div class="fila" style="margin-bottom:22px">${S.fol
 ${rejilla([...(f ? [] : [{ title: 'Me gusta', sub: nC(S.likes.length), href: '#/megusta', play: () => D.pistas(S.likes) }, { title: 'Descargadas', sub: nC(X.ids().length), href: '#/descargadas', play: () => D.pistas(X.ids()) }]), ...ls.map(deLista)])}${f && !ls.length ? vacio('Carpeta vacía', 'Crea una lista aquí o mueve una desde «Editar».') : ''}
 ${!f && S.albums.length ? `<h2>Discos guardados</h2>${rejilla(S.albums.map(deAlbum))}` : ''}`;
 };
-V.lista = id => { const p = D.lista(id); if (!p) return location.hash = '#/biblioteca'; const ts = D.pistas(p.tracks), c = deLista(p);
+V.lista = id => { const p = D.lista(id); if (!p) return location.hash = '#/biblioteca'; if (id === G.FAMOSA && G.conectado() && Date.now() - mirado > 60000) setTimeout(traeDrive, 0, true); const ts = D.pistas(p.tracks), c = deLista(p);
   view.innerHTML = `<div class="cab"><button class="cpor" data-act="tocaportada" data-id="${id}" aria-label="Cambiar portada">${img(c.art, 'port')}<span>Cambiar</span></button><div><span class="mu">Lista</span><h1>${e(p.name)}</h1>${p.desc ? `<p>${e(p.desc)}</p>` : ''}<p class="mu">${nC(ts.length)} · ${largo(ts.reduce((n, t) => n + (t.dur || 0), 0))}</p></div></div>
-${ts.length ? acciones(`${id === G.FAMOSA && G.hayDrive ? '<button class="btn" data-act="traerdrive">Traer de Drive</button>' : ''}<button class="btn" data-act="bajarlista" data-id="${id}">Descargar lista</button><button class="btn" data-act="editlista" data-id="${id}">Editar</button>`) + filas(ts, { lista: id }) : `<div class="fila">${id === G.FAMOSA && G.hayDrive ? '<button class="btn" data-act="traerdrive">Traer de Drive</button>' : ''}<button class="btn" data-act="editlista" data-id="${id}">Editar</button></div>` + vacio('Lista vacía', id === G.FAMOSA ? 'Mete tus MP3 en la carpeta FRONTEALO de tu Drive y pulsa «Traer de Drive».' : 'Busca canciones y añádelas desde el botón de los tres puntos.', '<a class="btn pri" style="display:inline-block" href="#/buscar">Buscar música</a>')}`; };
+${ts.length ? acciones(`${id === G.FAMOSA && G.hayDrive ? '<button class="btn" data-act="traerdrive">Traer de Drive</button>' : ''}<button class="btn" data-act="bajarlista" data-id="${id}">Descargar lista</button><button class="btn" data-act="editlista" data-id="${id}">Editar</button>`) + filas(ts, { lista: id }) : `<div class="fila"><button class="btn" data-act="editlista" data-id="${id}">Editar</button></div>` + vacio('Lista vacía', id === G.FAMOSA ? 'Mete tus MP3 en la carpeta FRONTEALO de tu Drive y pulsa «Traer de Drive»: entrarán solas.' : 'Busca canciones y añádelas desde el botón de los tres puntos.', id === G.FAMOSA && G.hayDrive ? '<button class="btn pri" data-act="traerdrive">Traer de Drive</button>' : '<a class="btn pri" style="display:inline-block" href="#/buscar">Buscar música</a>')}`; };
 
 // ---------- estadísticas
 let periodo = '30';
@@ -167,7 +167,7 @@ ${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en l
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 17 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 18 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -247,6 +247,18 @@ function menu(btn, t, ctx, i) {
 }
 function pideArchivo(accept, varios) { return new Promise(ok => { const f = $('#file'); f.multiple = !!varios; f.accept = accept; f.value = ''; f.onchange = () => { ok(varios ? [...f.files] : f.files[0]); f.multiple = false; }; f.click(); }); }
 let cover;
+// Trae lo que falte de la carpeta de Drive. Con «solo», sin avisar si no hay nada nuevo.
+async function traeDrive(solo) {
+  if (trayendo) return solo || toast('Ya se está trayendo tu música'); trayendo = true; mirado = Date.now(); if (!solo) toast('Mirando tu carpeta de Drive…');
+  const alDia = () => { if (/^#\/lista\//.test(location.hash) && !$('dialog[open]') && !document.activeElement?.matches('input')) repinta(); };
+  try {
+    const r = await G.nuevas(), ids = []; let mal = 0;
+    if (!r.faltan.length) { if (!solo) { alDia(); toast(r.total ? 'FAMOSA está al día' : 'Tu carpeta FRONTEALO aún no tiene música'); } return; }
+    for (const f of r.faltan) { toast(`Trayendo ${ids.length + mal + 1} de ${r.faltan.length}. Deja la app abierta…`); const id = await G.trae(f); if (id) { ids.push(id); alDia(); } else mal++; }
+    for (const p of S.playlists) if (p.id !== G.FAMOSA) X.ponEnLista(p, ids, id => D.pistas([id])[0], true);
+    alDia(); toast(`${nC(ids.length)} en FAMOSA${mal ? `. ${mal} no se ${mal === 1 ? 'puede' : 'pueden'} abrir` : ''}`);
+  } catch (x) { alDia(); toast(x.message); } finally { trayendo = false; }
+}
 const mueve = d => { const p = D.lista(mt.ctx.lista), a = p.tracks, i = a.indexOf(mt.t.id), j = a.indexOf(mt.ctx.ts[mt.i + d].id); [a[i], a[j]] = [a[j], a[i]]; D.guardar(); repinta(); };
 
 // Pantalla de la canción en el móvil: se cierra con el botón, deslizando hacia abajo o con «atrás».
@@ -288,20 +300,7 @@ const A = {
   borrarcuenta: () => dialogo('¿Borrar tu cuenta?', '<p class="mu">Se eliminan tu cuenta, tus listas y tus estadísticas en todos los dispositivos. No se puede deshacer.</p><label for="d-k">Escribe tu contraseña</label><input id="d-k" type="password" name="k" autocomplete="current-password">', 'Borrar cuenta', async d => { try { R.pausar(); await C.borrarCuenta(d.k); } catch (x) { toast(x.message); } }, true),
   copiar: async b => { const i = b.parentElement.querySelector('input'); i.select(); i.setSelectionRange(0, 999); let ok; try { await navigator.clipboard.writeText(i.value); ok = true; } catch { ok = document.execCommand('copy'); } b.textContent = ok ? 'Copiado ✓' : 'Copiar'; toast(ok ? 'Copiado' : 'Mantén pulsado el texto para copiarlo'); setTimeout(() => { b.textContent = 'Copiar'; }, 2000); },
   traerlistas: async () => { const fs = await pideArchivo('.json,application/json', true); if (!fs.length) return; try { const r = await importarListas(fs); toast(`Importado: ${r.listas} ${r.listas === 1 ? 'lista' : 'listas'} y ${r.gustas} me gusta`); location.hash = '#/biblioteca'; } catch (x) { toast(x.message); } },
-  traerdrive: async () => {
-    if (!G.conectado()) return G.conectar();
-    if (trayendo) return toast('Ya se está trayendo tu música'); trayendo = true; toast('Mirando tu carpeta de Drive…');
-    try {
-      const r = await G.nuevas(); trayendo = false;
-      if (!r.faltan.length) { repinta(); return toast(r.total ? 'FAMOSA está al día' : 'Tu carpeta FRONTEALO aún no tiene música'); }
-      dialogo('Traer de Drive', `<p>Hay ${nC(r.faltan.length)} en tu carpeta que no ${r.faltan.length === 1 ? 'está' : 'están'} en este dispositivo (${megas(r.bytes)}).</p><p class="mu">Deja la app abierta hasta que termine.</p>`, 'Traer', async () => {
-        trayendo = true; let n = 0, mal = 0;
-        try { for (const f of r.faltan) { toast(`Trayendo ${n + mal + 1} de ${r.faltan.length}…`); await G.trae(f) ? n++ : mal++; } toast(`${nC(n)} en FAMOSA${mal ? `. ${mal} no se ${mal === 1 ? 'puede' : 'pueden'} abrir` : ''}`); }
-        catch (x) { toast(x.message); }
-        trayendo = false; if (!dlg.open) repinta();
-      });
-    } catch (x) { trayendo = false; toast(x.message); }
-  },
+  traerdrive: () => G.conectado() ? traeDrive() : G.conectar(),
   bajarlista: b => {
     const id = b.dataset.id, ts = D.pistas(D.lista(id).tracks), hay = ts.filter(t => X.descargada(t.id)).length, libres = ts.filter(t => t.id.startsWith('ia:') && !X.descargada(t.id)), resto = ts.length - hay - libres.length;
     dialogo('Descargar lista', `<p>${hay} de ${nC(ts.length)} ya ${hay === 1 ? 'está' : 'están'} en este dispositivo.</p>${libres.length ? `<p class="mu">Se guardarán ${nC(libres.length)} de música libre.</p>` : ''}${resto ? `<p class="mu">${nC(resto)} ${resto === 1 ? 'viene' : 'vienen'} de YouTube, que no deja guardar el audio. Si tienes sus MP3, añádelos: ocuparán su sitio en la lista y sonarán sin conexión.</p>` : ''}<p style="margin-top:14px"><button type="button" class="btn" data-act="mp3lista" data-id="${e(id)}">Añadir mis MP3</button></p>`, libres.length ? 'Descargar' : '', async () => {
