@@ -1,5 +1,6 @@
 import { S, pista, recordar, guardar } from './store.js';
 import { iaAudio } from './sources.js';
+import { resolver } from './importar.js';
 
 const oyentes = new Set();
 export const alPlayer = f => oyentes.add(f);
@@ -7,7 +8,7 @@ const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
 export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
 export const Q = () => S.queue;
 export const actual = () => pista(Q().items[Q().idx]?.id);
-const esYT = t => t?.id.startsWith('yt:');
+const esYT = t => !t?.id.startsWith('ia:'); // YouTube o importada (que se busca en YouTube)
 
 // ---- motor de audio (música libre)
 const audio = new Audio(); audio.preload = 'auto';
@@ -72,11 +73,16 @@ function fin() {
 }
 
 async function cargar(play = true) {
-  const t = actual(); if (!t) return;
+  let t = actual(); if (!t) return;
   anota(); oido = 0; contada = false; ultimo = 0; cargada = t.id;
   Object.assign(P, { time: 0, dur: t.dur || 0, playing: false, cargando: play });
   if (esYT(t)) {
     motor = 'yt'; audio.pause(); avisa('pista');
+    if (t.id.startsWith('im:')) {
+      ytp?.stopVideo?.(); const im = t.id;
+      try { t = await resolver(t); avisa('resuelta'); if (cargada !== im) return; cargada = t.id; avisa('pista'); }
+      catch (e) { if (cargada === im) { errores = 9; fallo(e.message); cargada = null; } return; }
+    }
     try { const y = await youtube(); if (cargada !== t.id || motor !== 'yt') return;
       volumen(S.settings.volume); play ? y.loadVideoById(t.id.slice(3)) : y.cueVideoById(t.id.slice(3));
     } catch (e) { fallo(e.message); }
@@ -90,7 +96,7 @@ async function cargar(play = true) {
 
 // ---- controles
 export function tocar(ts, i = 0) {
-  if (!ts.length) return; ts.forEach(recordar);
+  if (!ts.length) return; ts = ts.map(recordar);
   const q = Q(); q.items = ts.map((t, k) => ({ id: t.id, k })); q.idx = i;
   if (q.shuffle) mezcla(); errores = 0; cargar();
 }
@@ -137,7 +143,7 @@ export function aleatorio(v = !Q().shuffle) {
 export function repetir() { const q = Q(); q.repeat = { off: 'all', all: 'one', one: 'off' }[q.repeat]; guardar(); avisa('cola'); }
 export function encolar(ts, ya) {
   if (Q().idx < 0) return tocar(ts);
-  ts.forEach(recordar); const q = Q(), pos = ya ? q.idx + 1 : q.items.length, base = ya ? q.items[q.idx].k : Math.max(...q.items.map(x => x.k));
+  ts = ts.map(recordar); const q = Q(), pos = ya ? q.idx + 1 : q.items.length, base = ya ? q.items[q.idx].k : Math.max(...q.items.map(x => x.k));
   q.items.splice(pos, 0, ...ts.map((t, i) => ({ id: t.id, k: base + (i + 1) / (ts.length + 1) }))); guardar(); avisa('cola');
 }
 export function saltarA(i) { Q().idx = i; cargar(); }

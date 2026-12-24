@@ -81,3 +81,10 @@ body.cerrado{display:block}.cerrado>:not(#puerta){display:none!important}#puerta
 input[type=email]{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:11px 15px;width:100%}#p-m{color:#ff9d9d;margin-top:14px;min-height:22px}#p-m.bien{color:var(--cy)}
 .pasos li{margin:0 0 16px}.copia{display:flex;gap:8px;margin-top:8px}.copia input{flex:1;min-width:0;padding:9px 12px}.aj .copia a{color:var(--tx);text-decoration:none}
 @media(max-width:560px){.copia{flex-wrap:wrap}.copia input{flex:1 0 100%}.copia .btn{flex:1;text-align:center}}
+/* YouTube exige ver el vídeo a 200x200 como mínimo mientras suena: ese es su tamaño hasta que se abre la canción */
+@media(max-width:1020px){
+ #stage:not(.exp).yt{grid-template-columns:200px minmax(0,1fr);gap:8px 12px}#stage:not(.exp).yt .media{grid-column:1;grid-row:1/3;margin:0}#stage:not(.exp).yt #ytbox{width:200px;height:200px}
+ #stage:not(.exp).yt .info{grid-column:2;grid-row:1;align-self:end;flex-wrap:wrap}#stage:not(.exp).yt .tit{flex:1 0 100%}#stage:not(.exp).yt .tit b{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+ #stage:not(.exp).yt .ctl{grid-column:2;grid-row:2;align-self:start;justify-content:flex-start;gap:8px}
+}
+@media(max-width:1020px){#toast{bottom:auto;top:calc(14px + env(safe-area-inset-top));width:max-content}}

@@ -1,4 +1,4 @@
-import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js';
+import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -22,9 +22,9 @@ const enlaceArt = t => t.artistId ? `#/canal/${enc(t.artistId)}/${enc(t.artist)}
 function filas(ts, x = {}) {
   const c = ctxs.push({ ts, ...x }) - 1;
   return `<ul class="lista">${ts.map((t, i) => { const a = enlaceArt(t); return `<li class="t" data-id="${e(t.id)}" data-c="${c}" data-i="${i}">
-<button class="pt" data-act="tocar" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art)}" alt="" loading="lazy">${ic('play')}</button>
+<button class="pt" data-act="tocar" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art || 'icons/marca.png')}" alt="" loading="lazy">${ic('play')}</button>
 <div class="tx"><b title="${e(t.title)}">${e(t.title)}</b><span>${a ? `<a href="${e(a)}">${e(t.artist)}</a>` : e(t.artist)}</span></div>
-<span class="fu">${t.id.startsWith('yt:') ? 'YouTube' : 'Libre'}</span><time>${t.dur ? hms(t.dur) : ''}</time>
+<span class="fu">${{ yt: 'YouTube', ia: 'Libre' }[t.id.slice(0, 2)] || 'Importada'}</span><time>${t.dur ? hms(t.dur) : ''}</time>
 <span class="fila" style="gap:0;flex-wrap:nowrap">${bi('gusta', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id))}${bi('menu', 'pts', 'Más opciones')}</span></li>`; }).join('')}</ul>`;
 }
 const carta = c => { const k = cartas.push(c) - 1; const cu = `<div class="pw">${img(c.art, 'port')}`; const pl = `<button class="play" data-act="cartaplay" data-k="${k}" aria-label="Reproducir ${e(c.title)}">${ic('play')}</button>`;
@@ -132,6 +132,7 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <form data-form="clave" class="busca"><input type="password" name="k" autocomplete="off" aria-label="Clave de API de YouTube" placeholder="${F.hayClave() ? 'Pega otra para cambiarla' : 'Pega aquí tu clave'}"><button class="btn pri">Guardar</button></form>${F.hayClave() ? '<button class="btn mal" data-act="quitarclave">Quitar clave</button>' : ''}</section>
 <section><h2>País de los éxitos</h2><select id="region" aria-label="País">${[['ES', 'España'], ['MX', 'México'], ['AR', 'Argentina'], ['CO', 'Colombia'], ['CL', 'Chile'], ['PE', 'Perú'], ['US', 'Estados Unidos'], ['GB', 'Reino Unido'], ['FR', 'Francia'], ['IT', 'Italia']].map(([k, n]) => `<option value="${k}" ${S.settings.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select></section>
 <section><h2>Copia de seguridad</h2><p>${C.usuario ? 'Tu cuenta ya se sincroniza sola; esto es una copia extra en un archivo.' : 'Pasa tus listas, me gusta y estadísticas a otro dispositivo.'} Al importar se suman a lo que ya tengas. La clave de YouTube no se incluye.</p><div class="fila"><button class="btn" data-act="exportar">Exportar copia</button><button class="btn" data-act="importar">Importar copia</button></div></section>
+<section><h2>Traer tus listas de Spotify</h2><p>Spotify no permite conectar su cuenta a una app que mezcla otras fuentes, pero sí te da un archivo con tus datos. Trae los nombres de tus canciones, no el sonido: cada una se busca en YouTube la primera vez que la pones.</p><ol class="pasos"><li>Abre esta página, entra en tu cuenta y pide los «Datos de la cuenta». Tardan unos días en llegar a tu correo.${copia('https://www.spotify.com/account/privacy/', 1)}</li><li>Descarga el archivo y descomprímelo.</li><li>Elige aquí los archivos <kbd>Playlist1.json</kbd> y <kbd>YourLibrary.json</kbd>.</li></ol><button class="btn pri" data-act="traerlistas">Elegir archivos</button></section>
 <section><h2>Instalar</h2><p>En el PC, usa el icono de instalar de la barra de direcciones. En Android, menú del navegador e «Instalar aplicación». En iPhone, Compartir y «Añadir a pantalla de inicio».</p></section>
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
@@ -171,14 +172,14 @@ function extra() { const v = S.settings.volume, r = P.timer; $('#extra').innerHT
 function restante() { const r = P.timer; if ($('#tr')) $('#tr').textContent = !r ? '' : r.fin ? 'al acabar' : hms(Math.max(0, r.hasta - Date.now()) / 1000); }
 function cola() {
   const q = R.Q(), d = q.idx + 1, s = q.items.slice(d, d + 60);
-  $('#cola').innerHTML = `<h2>A continuación ${s.length ? '<button class="peq mu" data-act="vaciar">Vaciar</button>' : ''}</h2>${s.length ? '<ul class="lista">' + s.map((x, i) => { const t = D.pista(x.id); if (!t) return ''; i += d; return `<li class="t"><button class="pt" data-act="saltar" data-i="${i}" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art)}" alt="" loading="lazy">${ic('play')}</button><div class="tx"><b>${e(t.title)}</b><span>${e(t.artist)}</span></div><span class="ops">${bi('subir', 'arr', 'Subir', null, `data-i="${i}"`)}${bi('bajar', 'aba', 'Bajar', null, `data-i="${i}"`)}${bi('quitarcola', 'x', 'Quitar de la cola', null, `data-i="${i}"`)}</span></li>`; }).join('') + '</ul>' : '<p class="mu peq" style="padding:0 8px">La cola está vacía.</p>'}`;
+  $('#cola').innerHTML = `<h2>A continuación ${s.length ? '<button class="peq mu" data-act="vaciar">Vaciar</button>' : ''}</h2>${s.length ? '<ul class="lista">' + s.map((x, i) => { const t = D.pista(x.id); if (!t) return ''; i += d; return `<li class="t"><button class="pt" data-act="saltar" data-i="${i}" aria-label="Reproducir ${e(t.title)}"><img src="${e(t.art || 'icons/marca.png')}" alt="" loading="lazy">${ic('play')}</button><div class="tx"><b>${e(t.title)}</b><span>${e(t.artist)}</span></div><span class="ops">${bi('subir', 'arr', 'Subir', null, `data-i="${i}"`)}${bi('bajar', 'aba', 'Bajar', null, `data-i="${i}"`)}${bi('quitarcola', 'x', 'Quitar de la cola', null, `data-i="${i}"`)}</span></li>`; }).join('') + '</ul>' : '<p class="mu peq" style="padding:0 8px">La cola está vacía.</p>'}`;
 }
 function escena() {
   const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('yt', !!t?.id.startsWith('yt:'));
   $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); cola(); tiempo(); marcar();
 }
-R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'tiempo') tiempo(); else if (k === 'estado') { controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
+R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'tiempo') tiempo(); else if (k === 'estado') { controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
 new ResizeObserver(dibuja).observe($('#onda'));
 
 // ---------- diálogos y menú
@@ -194,10 +195,10 @@ let mt = null;
 function menu(btn, t, ctx, i) {
   mt = { t, ctx, i }; const m = $('#menu'), o = [['m-sig', 'Reproducir a continuación'], ['m-cola', 'Añadir a la cola'], ['m-lista', 'Añadir a una lista']];
   if (ctx?.lista) { if (i > 0) o.push(['m-sube', 'Mover hacia arriba']); if (i < ctx.ts.length - 1) o.push(['m-baja', 'Mover hacia abajo']); o.push(['m-quita', 'Quitar de esta lista']); }
-  if (t.albumId) o.push(['m-disco', 'Ir al disco']); o.push(['m-copia', 'Copiar enlace']);
+  if (t.albumId) o.push(['m-disco', 'Ir al disco']); if (!t.id.startsWith('im:')) o.push(['m-copia', 'Copiar enlace']);
   m.innerHTML = o.map(([a, n]) => `<button class="op" role="menuitem" data-act="${a}">${n}</button>`).join(''); m.hidden = false; const b = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, b.bottom + m.offsetHeight > innerHeight ? b.top - m.offsetHeight : b.bottom) + 'px'; m.firstElementChild.focus();
 }
-function pideArchivo(accept) { return new Promise(ok => { const f = $('#file'); f.accept = accept; f.value = ''; f.onchange = () => ok(f.files[0]); f.click(); }); }
+function pideArchivo(accept, varios) { return new Promise(ok => { const f = $('#file'); f.multiple = !!varios; f.accept = accept; f.value = ''; f.onchange = () => { ok(varios ? [...f.files] : f.files[0]); f.multiple = false; }; f.click(); }); }
 async function portada(f) { const b = await createImageBitmap(f), l = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(b, (b.width - l) / 2, (b.height - l) / 2, l, l, 0, 0, 400, 400); return c.toDataURL('image/jpeg', .82); }
 let cover;
 const mueve = d => { const p = D.lista(mt.ctx.lista), a = p.tracks, i = a.indexOf(mt.t.id), j = a.indexOf(mt.ctx.ts[mt.i + d].id); [a[i], a[j]] = [a[j], a[i]]; D.guardar(); repinta(); };
@@ -219,6 +220,7 @@ const A = {
   salir: async b => { b.disabled = true; b.textContent = 'Guardando…'; if (!await C.salir()) { b.disabled = false; b.textContent = 'Cerrar sesión'; confirma('No se han podido guardar los últimos cambios', 'Si sales ahora, se perderá lo que aún no se ha sincronizado.', 'Salir igualmente', () => C.salir(true)); } },
   borrarcuenta: () => dialogo('¿Borrar tu cuenta?', '<p class="mu">Se eliminan tu cuenta, tus listas y tus estadísticas en todos los dispositivos. No se puede deshacer.</p><label for="d-k">Escribe tu contraseña</label><input id="d-k" type="password" name="k" autocomplete="current-password">', 'Borrar cuenta', async d => { try { R.pausar(); await C.borrarCuenta(d.k); } catch (x) { toast(x.message); } }, true),
   copiar: async b => { const i = b.parentElement.querySelector('input'); i.select(); i.setSelectionRange(0, 999); let ok; try { await navigator.clipboard.writeText(i.value); ok = true; } catch { ok = document.execCommand('copy'); } b.textContent = ok ? 'Copiado ✓' : 'Copiar'; toast(ok ? 'Copiado' : 'Mantén pulsado el texto para copiarlo'); setTimeout(() => { b.textContent = 'Copiar'; }, 2000); },
+  traerlistas: async () => { const fs = await pideArchivo('.json,application/json', true); if (!fs.length) return; try { const r = await importarListas(fs); toast(`Importado: ${r.listas} ${r.listas === 1 ? 'lista' : 'listas'} y ${r.gustas} me gusta`); location.hash = '#/biblioteca'; } catch (x) { toast(x.message); } },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
   fuente: b => { fuente = b.dataset.f; const v = $('#q').value.trim(); irBuscar(v); }, periodo: b => { periodo = b.dataset.p; repinta(); },
   masgen: async b => { b.disabled = true; try { const p = +b.dataset.p, as = await F.iaGenero(b.dataset.g, p); $('#res .grid')?.insertAdjacentHTML('beforeend', as.map(x => carta(deAlbum(x))).join('')); b.dataset.p = p + 1; b.disabled = false; if (!as.length) b.remove(); } catch (x) { b.disabled = false; toast(x.message); } },

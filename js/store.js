@@ -57,7 +57,7 @@ document.addEventListener('visibilitychange', () => document.hidden && guardarYa
 // La clave de YouTube va aparte para que nunca acabe en una copia exportada.
 export const clave = { get: () => localStorage.getItem(KYT) || '', set: v => v ? localStorage.setItem(KYT, v) : localStorage.removeItem(KYT) };
 
-export const recordar = t => { S.tracks[t.id] = { ...S.tracks[t.id], ...t }; return S.tracks[t.id]; };
+export const recordar = t => { if (t.id.startsWith('im:') && !S.tracks[t.id]) t = Object.values(S.tracks).find(x => x.im === t.id) || t; S.tracks[t.id] = { ...S.tracks[t.id], ...t }; return S.tracks[t.id]; };
 export const pista = id => S.tracks[id];
 export const pistas = ids => ids.map(pista).filter(Boolean);
 export const gusta = id => S.likes.includes(id);
@@ -77,7 +77,7 @@ export function exportar() {
 }
 const str = (x, n = 300) => typeof x === 'string' ? x.slice(0, n) : '';
 const url = x => /^https:\/\//.test(x) ? str(x, 600) : '';
-const ID = /^(yt:[\w-]{11}|ia:[^\s/]+\/.+)$/;
+const ID = /^(im:[a-z0-9]{2,20}|yt:[\w-]{11}|ia:[^\s/]+\/.+)$/;
 export function importar(texto) {
   const d = JSON.parse(texto);
   if (d?.app !== 'frontealo' || typeof d.tracks !== 'object') throw new Error('Ese archivo no es una copia de FRONTEALO');
