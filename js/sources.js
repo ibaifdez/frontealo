@@ -53,6 +53,15 @@ export const ytCanal = id => conCache('yc:' + id, 24, async () => {
 export function ytEnlace(s) {
   const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/.exec(s); return m?.[1];
 }
+// Listas públicas de YouTube y YouTube Music. Las personales (mix, ver más tarde, me gusta) no se pueden leer desde fuera.
+export function ytListaEnlace(s) { const m = /(?:youtube\.com|youtu\.be)\/\S*[?&]list=([\w-]+)/.exec(s); return m && !/^(RD|UL|WL|LL|LM)/.test(m[1]) ? m[1] : null; }
+export const ytLista = id => conCache('yl:' + id, 1, async () => {
+  const c = await yt('playlists', { part: 'snippet', id }), s = c.items?.[0]?.snippet; if (!s) throw new Error('No encuentro esa lista. Tiene que ser pública o tener el enlace compartido');
+  const ids = []; let pageToken = '';
+  do { const d = await yt('playlistItems', { part: 'contentDetails', playlistId: id, maxResults: 50, ...(pageToken && { pageToken }) }); ids.push(...d.items.map(i => i.contentDetails.videoId)); pageToken = d.nextPageToken; } while (pageToken && ids.length < 500);
+  const un = [...new Set(ids)], ts = []; for (let i = 0; i < un.length; i += 50) ts.push(...await detalles(un.slice(i, i + 50)));
+  return { name: dec(s.title).slice(0, 100), ts };
+});
 // Un enlace pegado funciona aunque no haya clave.
 export async function ytPorId(v) {
   if (hayClave()) return detalles([v]);

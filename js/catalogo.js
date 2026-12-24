@@ -55,6 +55,24 @@ export async function portadas(avisa) {
   } catch { /* se reintenta después */ } finally { ocupada = false; if (n) guardar(); }
 }
 
+// ---- canciones parecidas (la varita y la cola que sigue sola)
+export async function parecidas(t, fuera = [], n = 15) {
+  if (!navigator.onLine) throw new Error('Sin conexión no puedo buscar canciones parecidas');
+  let a = t.dz;
+  if (!a) { const d = await busca(t); if (!d) throw new Error('No encuentro canciones parecidas a esta'); a = d.artist.id; const x = pista(t.id); if (x) { x.dz = a; if (!x.port) { x.port = x.art = d.album.cover_medium; x.dal = d.album.id; } } }
+  const ds = (await pide(`artist/${a}/radio`, { limit: 40 })).data || [], cuantas = {}, ids = [], ya = [t, ...fuera].map(x => ` ${llano(x.artist)} ${llano(x.title)} `);
+  for (const d of ds) {
+    const k = d.artist?.id; if (ids.length >= n || (cuantas[k] || 0) >= 3) continue;
+    if (ya.some(x => x.includes(` ${llano(d.artist.name)} `) && x.includes(` ${llano(d.title_short || d.title)} `))) continue;
+    const id = cancion(d.title, d.artist.name, d.album?.title, d.duration), x = pista(id); if (!x || ids.includes(id)) continue;
+    if (!x.port && d.album?.cover_medium) { x.port = x.art = d.album.cover_medium; x.dz = k; x.dal = d.album.id; }
+    cuantas[k] = (cuantas[k] || 0) + 1; ids.push(id);
+  }
+  if (!ids.length) throw new Error('No encuentro canciones parecidas a esta');
+  const q = { tracks: ids }; ponEnLista(q, Object.keys(S.tracks).filter(i => i.startsWith('mp:') && descargada(i)), pista, true);
+  return pistas(q.tracks);
+}
+
 // ---- novedades
 let mirando = false;
 export async function novedades() {

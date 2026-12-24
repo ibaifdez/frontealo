@@ -127,6 +127,12 @@ export function siguiente(auto) {
   if (auto && motor === 'ia' && (document.hidden || enMusic())) {
     const vale = x => !esYT(pista(x.id)), j = q.items.findIndex((x, i) => i > q.idx && vale(x)), k = j < 0 && q.repeat === 'all' ? q.items.findIndex(vale) : j;
     if (k >= 0) { q.idx = k; return cargar(); }
+    // Ya no queda nada que pueda sonar de fondo: sigue con tus propios MP3.
+    if (S.settings.seguir !== false && q.repeat === 'off') {
+      const mios = Object.keys(S.tracks).filter(i => i.startsWith('mp:') && i !== cargada && descargada(i)), hechas = new Set(q.items.map(x => x.id)), r = mios.filter(i => !hechas.has(i));
+      const pon = r.length ? r : mios; for (let i = pon.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pon[i], pon[j]] = [pon[j], pon[i]]; }
+      if (pon.length) { encolar(pon.map(pista), true); q.idx++; return cargar(); }
+    }
   }
   if (q.idx < q.items.length - 1) q.idx++;
   else if (q.repeat === 'all' || !auto) q.idx = 0;
@@ -142,6 +148,10 @@ export function irA(s) {
 export function volumen(v) {
   S.settings.volume = v; audio.volume = v; ytp?.setVolume?.(v * 100); if (v > 0) ytp?.unMute?.(); guardar(); avisa('volumen');
 }
+// Enviar el sonido a otro altavoz: lo ofrece Safari, y solo con lo que suena sin vídeo.
+audio.setAttribute('x-webkit-airplay', 'allow');
+export const hayAirplay = () => motor === 'ia' && !!audio.webkitShowPlaybackTargetPicker;
+export const airplay = () => audio.webkitShowPlaybackTargetPicker?.();
 let antes = 0.8;
 export function silencio() { const v = S.settings.volume; if (v) { antes = v; volumen(0); } else volumen(antes); }
 function mezcla() {

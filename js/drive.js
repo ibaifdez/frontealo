@@ -53,3 +53,14 @@ export async function trae(f) {
   const p = lista(FAMOSA), h = lee(localStorage, KH) || {}; h[f.id] = r.ids[0]; localStorage.setItem(KH, JSON.stringify(h));
   if (p && !p.tracks.includes(r.ids[0])) p.tracks.push(r.ids[0]); guardar(); return r.ids[0];
 }
+// Para el descargador: los audios de una carpeta (o un archivo suelto) por su enlace.
+const esAudio = f => f.mimeType.startsWith('audio/') || /\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name);
+export async function contenido(id) {
+  const f = await (await pide(`${API}/${encodeURIComponent(id)}?` + new URLSearchParams({ fields: 'id,name,mimeType,size', supportsAllDrives: true }))).json();
+  if (f.mimeType !== 'application/vnd.google-apps.folder') return { nom: f.name, fs: esAudio(f) ? [f] : [] };
+  return { nom: f.name, fs: (await busca(`'${f.id}' in parents and trashed = false`)).filter(esAudio) };
+}
+export async function guarda(f) {
+  const b = await (await pide(`${API}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`)).blob();
+  return (await X.anadirMios([new File([b], f.name, { type: f.mimeType.startsWith('audio/') ? f.mimeType : 'audio/mpeg' })])).ids[0];
+}

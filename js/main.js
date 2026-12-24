@@ -1,5 +1,5 @@
-import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js'; import { portadas, novedades } from './catalogo.js';
-import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js';
+import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js'; import { portadas, novedades, parecidas } from './catalogo.js';
+import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js'; import { descarga } from './bajador.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,6 +12,7 @@ const I = { inicio: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', buscar: '<circle
   cor: '<path d="M12 20S4 15 4 9.200A4.200 4.200 0 0112 7a4.200 4.200 0 018 2.200C20 15 12 20 12 20z"/>', corl: '<path class="lleno" d="M12 20S4 15 4 9.200A4.200 4.200 0 0112 7a4.200 4.200 0 018 2.200C20 15 12 20 12 20z"/>', mas: '<path d="M12 5v14M5 12h14"/>', pts: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',
   alea: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', rep: '<path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3"/>', luna: '<path d="M19 14.500A8 8 0 019.500 5 8 8 0 1019 14.500z"/>', vol: '<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6"/>', mudo: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>',
   baja: '<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>', hecho: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  fila: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', vara: '<path d="M4 20L14 10M16 3v4M14 5h4M20 10v3M18.500 11.500h3M7 4v3M5.500 5.500h3"/>', aire: '<path d="M7 17H4V5h16v12h-3"/><path class="lleno" d="M12 15l5 6H7z"/>', letra: '<path d="M4 5h16v11h-8l-4 4v-4H4zM8 9h8M8 12h5"/>',
   arr: '<path d="M6 15l6-6 6 6"/>', aba: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', carp: '<path d="M3 6h6l2 3h10v10H3z"/>', disco: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>' };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const bi = (act, n, txt, on, x = '') => `<button class="ic ${on ? 'on' : ''}" data-act="${act}" title="${e(txt)}" aria-label="${e(txt)}" ${on == null ? '' : `aria-pressed="${!!on}"`} ${x}>${ic(n)}</button>`;
@@ -102,11 +103,15 @@ ${ia ? `<h2>Porque escuchas ${e(ia.t.artist)}</h2><div id="h2">${CARGA}</div>` :
 };
 let fuente = 'yt';
 V.buscar = q => {
-  view.innerHTML = `<h1>Buscar</h1><form class="busca" data-form="buscar"><input type="search" id="q" name="q" value="${e(q)}" placeholder="Canción, artista o enlace de YouTube" aria-label="Buscar música" autocomplete="off"><button class="btn pri">Buscar</button></form>
+  view.innerHTML = `<h1>Buscar</h1><form class="busca" data-form="buscar"><input type="search" id="q" name="q" value="${e(q)}" placeholder="Canción, artista o enlace" aria-label="Buscar música" autocomplete="off"><button class="btn pri">Buscar</button></form>
 <div class="tabs">${[['yt', 'YouTube'], ['ia', 'Música libre'], ['mia', 'Mi biblioteca']].map(([k, n]) => `<button data-act="fuente" data-f="${k}" aria-pressed="${fuente === k}">${n}</button>`).join('')}</div><div id="res" style="margin-top:18px"></div>`;
   if (!q) { $('#res').innerHTML = `${fuente === 'yt' && !F.hayClave() ? avisoClave() : ''}<h2>Géneros de música libre</h2><div class="fila">${F.GENEROS.map(([k, n]) => `<a class="chip" href="#/genero/${enc(k)}">${n}</a>`).join('')}</div>`; if (matchMedia('(hover:hover)').matches) $('#q').focus(); return; }
   $('#res').innerHTML = CARGA; const nada = vacio('Sin resultados', 'Prueba con menos palabras o cambia de fuente.');
   hueco('res', async () => {
+    const li = F.ytListaEnlace(q); if (li) {
+      if (!F.hayClave()) return avisoClave(); const { name, ts } = await F.ytLista(li); if (!ts.length) return vacio('Lista vacía', 'Sus vídeos no se pueden reproducir fuera de YouTube.');
+      return `<h2>${e(name)}</h2><p class="mu" style="margin-bottom:14px">${nC(ts.length)} de YouTube</p>${acciones(`<button class="btn" data-act="guardaryl" data-n="${e(name)}">Guardar en Biblioteca</button>`)}${filas(ts)}`;
+    }
     const v = F.ytEnlace(q); if (v) { const ts = await F.ytPorId(v); return ts.length ? filas(ts) : nada; }
     if (fuente === 'yt') { if (!F.hayClave()) return avisoClave(); const ts = await F.ytBuscar(q); return ts.length ? filas(ts) : nada; }
     if (fuente === 'ia') { const as = await F.iaBuscar(q); return as.length ? rejilla(as.map(deAlbum)) : nada; }
@@ -126,7 +131,7 @@ const megas = n => n < 1e6 ? Math.ceil(n / 1e3) + ' KB' : n < 1e9 ? (n / 1e6).to
 V.descargadas = () => { const ts = D.pistas(X.ids()); view.innerHTML = `<h1>Descargadas</h1><p class="mu" style="margin:6px 0 18px">${nC(ts.length)} · ${megas(X.ocupado())} en este dispositivo. Suenan sin conexión y con la pantalla apagada.</p>${ts.length ? acciones('<button class="btn" data-act="mismp3">Añadir mis MP3</button>') + filas(ts) : vacio('Aún no hay descargas', 'Pulsa la flecha azul de cualquier canción de música libre, o añade los MP3 que ya tengas.', '<button class="btn pri" data-act="mismp3">Añadir mis MP3</button>')}`; };
 V.biblioteca = (fid = '') => {
   const f = S.folders.find(x => x.id === fid), ls = S.playlists.filter(p => (p.folder || '') === (f ? fid : '') || (!f && !S.folders.some(x => x.id === p.folder)));
-  view.innerHTML = `${f ? '<a class="mu" href="#/biblioteca">Biblioteca</a>' : ''}<h1>${f ? e(f.name) : 'Biblioteca'}</h1><div class="fila" style="margin:16px 0 22px"><button class="btn pri" data-act="nuevalista" data-f="${e(fid)}">Nueva lista</button>${f ? `<button class="btn" data-act="editcarpeta" data-id="${e(fid)}">Cambiar nombre</button><button class="btn mal" data-act="borrarcarpeta" data-id="${e(fid)}">Eliminar carpeta</button>` : '<button class="btn" data-act="nuevacarpeta">Nueva carpeta</button>'}</div>
+  view.innerHTML = `${f ? '<a class="mu" href="#/biblioteca">Biblioteca</a>' : ''}<h1>${f ? e(f.name) : 'Biblioteca'}</h1><div class="fila" style="margin:16px 0 22px"><button class="btn pri" data-act="nuevalista" data-f="${e(fid)}">Nueva lista</button>${f ? `<button class="btn" data-act="editcarpeta" data-id="${e(fid)}">Cambiar nombre</button><button class="btn mal" data-act="borrarcarpeta" data-id="${e(fid)}">Eliminar carpeta</button>` : '<button class="btn" data-act="nuevacarpeta">Nueva carpeta</button><button class="btn" data-act="traeryl">Traer de YouTube</button>'}</div>
 ${!f && S.folders.length ? `<div class="fila" style="margin-bottom:22px">${S.folders.map(x => `<a class="btn fila" href="#/biblioteca/${e(x.id)}">${ic('carp')}${e(x.name)} <span class="mu">${S.playlists.filter(p => p.folder === x.id).length}</span></a>`).join('')}</div>` : ''}
 ${rejilla([...(f ? [] : [{ title: 'Me gusta', sub: nC(S.likes.length), href: '#/megusta', play: () => D.pistas(S.likes) }, { title: 'Descargadas', sub: nC(X.ids().length), href: '#/descargadas', play: () => D.pistas(X.ids()) }]), ...ls.map(deLista)])}${f && !ls.length ? vacio('Carpeta vacía', 'Crea una lista aquí o mueve una desde «Editar».') : ''}
 ${!f && S.albums.length ? `<h2>Discos guardados</h2>${rejilla(S.albums.map(deAlbum))}` : ''}`;
@@ -155,19 +160,21 @@ ${an.n ? `<div class="resumen"><h2>Tu ${y} en FRONTEALO</h2><p>Has escuchado <b>
 };
 V.ajustes = () => { view.innerHTML = `<div class="aj"><h1>Ajustes</h1>
 ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verificado<br><span id="sinc">${sinc()}</span></p><div class="fila"><button class="btn" data-act="sincronizar">Sincronizar ahora</button><button class="btn" data-act="salir">Cerrar sesión</button><button class="btn mal" data-act="borrarcuenta">Borrar cuenta</button></div><details><summary>Privacidad</summary><p>${C.PRIVACIDAD}</p></details></section>` : ''}
+<section><h2>Descargador</h2><p>Pega un enlace y su audio se guarda en Descargadas, para oírlo sin conexión. Si es una carpeta, se guardan todos los audios que tenga dentro. Funciona con enlaces a archivos MP3, M4A, WAV, FLAC u OGG, carpetas de Google Drive y música libre de Internet Archive. No funciona con YouTube ni Spotify.</p><form class="copia" data-form="bajador"><input type="text" name="u" placeholder="https://…" aria-label="Enlace del audio o de la carpeta" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn pri">Descargar</button></form><p id="baj-m" role="status" style="margin:10px 0 0"></p></section>
+<section><h2>Que la música siga sola</h2><p>Al llegar a la última canción se añaden otras parecidas. Con el móvil bloqueado, sigue con tus MP3. Cada canción nueva de YouTube gasta una de tus búsquedas del día (unas 100).</p><button class="btn" data-act="seguir" aria-pressed="${S.settings.seguir !== false}">${S.settings.seguir !== false ? 'Activado · desactivar' : 'Desactivado · activar'}</button></section>
 <section><h2>¿Dónde prefieres la música?</h2><p>Para las canciones de YouTube. La música libre y tus MP3 siempre suenan en FRONTEALO.</p><div class="destinos">${[['youtube', 'YouTube', 'Suena aquí, con el vídeo a la vista. Se para al bloquear el móvil.'], ['music', 'YouTube Music (web)', 'Se abre en su página. La primera vez, inicia sesión allí para usar tu Premium.']].map(([k, n, d]) => `<button data-act="destino" data-d="${k}" aria-pressed="${(S.settings.destino || 'youtube') === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></section>
 <section><h2>Clave de YouTube</h2><p>${F.hayClave() ? 'Hay una clave guardada en este dispositivo.' : 'Hace falta para buscar en YouTube. Es gratis.'}</p>
 <ol class="pasos"><li>Abre esta página con tu cuenta de Google, ponle un nombre al proyecto (por ejemplo, Frontealo) y pulsa «Crear».${copia('https://console.cloud.google.com/projectcreate', 1)}</li><li>Abre esta otra, comprueba que arriba sale tu proyecto y pulsa «Habilitar».${copia('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 1)}</li><li>Abre «Credenciales», pulsa «Crear credenciales» y elige «Clave de API».${copia('https://console.cloud.google.com/apis/credentials', 1)}</li><li>En las restricciones de la clave, elige «Sitios web» y añade estas dos direcciones:${copia('https://ibaifdez.github.io/*')}${copia('http://localhost:5173/*')}</li><li>En «Restricciones de API», marca solo esta y guarda:${copia('YouTube Data API v3')}</li><li>Copia la clave que te da Google (empieza por «AIza») y pégala aquí abajo. Puede tardar unos minutos en funcionar.</li></ol>
 <form data-form="clave" class="busca"><input type="password" name="k" autocomplete="off" aria-label="Clave de API de YouTube" placeholder="${F.hayClave() ? 'Pega otra para cambiarla' : 'Pega aquí tu clave'}"><button class="btn pri">Guardar</button></form>${F.hayClave() ? '<button class="btn mal" data-act="quitarclave">Quitar clave</button>' : ''}</section>
 <section><h2>País de los éxitos</h2><select id="region" aria-label="País">${[['ES', 'España'], ['MX', 'México'], ['AR', 'Argentina'], ['CO', 'Colombia'], ['CL', 'Chile'], ['PE', 'Perú'], ['US', 'Estados Unidos'], ['GB', 'Reino Unido'], ['FR', 'Francia'], ['IT', 'Italia']].map(([k, n]) => `<option value="${k}" ${S.settings.region === k ? 'selected' : ''}>${n}</option>`).join('')}</select></section>
 <section><h2>Copia de seguridad</h2><p>${C.usuario ? 'Tu cuenta ya se sincroniza sola; esto es una copia extra en un archivo.' : 'Pasa tus listas, me gusta y estadísticas a otro dispositivo.'} Al importar se suman a lo que ya tengas. La clave de YouTube no se incluye.</p><div class="fila"><button class="btn" data-act="exportar">Exportar copia</button><button class="btn" data-act="importar">Importar copia</button></div></section>
-${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en la carpeta FRONTEALO de tu Drive y aparecerán en la playlist FAMOSA, en este dispositivo y sin conexión. Google te pedirá permiso para ver tu Drive: la app solo lee esa carpeta y no puede cambiar ni borrar nada. De momento solo puede entrar la cuenta autorizada.</p><button class="btn pri" data-act="traerdrive">${D.lista(G.FAMOSA) ? 'Traer de Drive' : 'Conectar Drive'}</button></section>` : ''}
+${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en la carpeta FRONTEALO de tu Drive y aparecerán en la playlist FAMOSA, en este dispositivo y sin conexión. Google te pedirá permiso para ver tu Drive: la app solo lee esa carpeta (y las que pegues en el Descargador) y no puede cambiar ni borrar nada. De momento solo puede entrar la cuenta autorizada.</p><button class="btn pri" data-act="traerdrive">${D.lista(G.FAMOSA) ? 'Traer de Drive' : 'Conectar Drive'}</button></section>` : ''}
 <section><h2>Traer tus listas de Spotify</h2><p>Spotify ya no deja ver las listas de una cuenta escribiendo su nombre, ni conectar su cuenta a una app que mezcla otras fuentes. Lo que sí te da es un archivo con todas tus listas. Trae los nombres de tus canciones, no el sonido: cada una se busca en YouTube la primera vez que la pones.</p><ol class="pasos"><li>Abre esta página, entra en tu cuenta y pide los «Datos de la cuenta». Tardan unos días en llegar a tu correo.${copia('https://www.spotify.com/account/privacy/', 1)}</li><li>Descarga el archivo y descomprímelo.</li><li>Elige aquí los archivos <kbd>Playlist1.json</kbd> y <kbd>YourLibrary.json</kbd>.</li></ol><button class="btn pri" data-act="traerlistas">Elegir archivos</button></section>
 <section><h2>Instalar</h2><p>En el PC, usa el icono de instalar de la barra de direcciones. En Android, menú del navegador e «Instalar aplicación». En iPhone, Compartir y «Añadir a pantalla de inicio».</p></section>
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 22 · se actualiza sola.</p><p>Portadas y novedades: datos de <a href="https://www.deezer.com/" target="_blank" rel="noopener">Deezer</a>. Solo se le envían los títulos y los artistas de tus canciones.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 23 · se actualiza sola.</p><p>Portadas y novedades: datos de <a href="https://www.deezer.com/" target="_blank" rel="noopener">Deezer</a>. Solo se le envían los títulos y los artistas de tus canciones.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -200,6 +207,19 @@ function controles() {
   $('#t-acc').innerHTML = t ? bi('gustaactual', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id)) : '';
 }
 function extra() { const v = S.settings.volume, r = P.timer; $('#extra').innerHTML = bi('silencio', v ? 'vol' : 'mudo', v ? 'Silenciar' : 'Activar sonido') + `<input id="vol" type="range" min="0" max="1" step="0.02" value="${v}" aria-label="Volumen">` + bi('timer', 'luna', 'Temporizador', !!r) + `<span class="peq mu" id="tr"></span>` + (R.actual() ? bi('addactual', 'mas', 'Añadir a una lista') : ''); restante(); }
+// Botones de abajo: cola, canciones parecidas, otro altavoz y letra.
+function barra() { const t = R.actual(); $('#barra').innerHTML = !t ? '' : bi('vercola', 'fila', 'Ver la cola', $('#stage').classList.contains('concola')).replace('class="ic', 'class="solo-m ic') + bi('parecidas', 'vara', 'Añadir canciones parecidas') + (R.hayAirplay() ? bi('airplay', 'aire', 'Elegir altavoz') : '') + bi('letra', 'letra', 'Buscar la letra'); }
+// Cuando empieza la última de la cola, añade canciones parecidas para que la música no se pare.
+let buscandoP = false, sinSeguir = null;
+async function sigueSola(aMano) {
+  const t = R.actual(), q = R.Q(); if (!t || buscandoP) return;
+  if (!aMano && (S.settings.seguir === false || q.repeat !== 'off' || q.idx < q.items.length - 1 || sinSeguir === t.id || document.hidden || !navigator.onLine || (!t.id.startsWith('mp:') && (R.enMusic() || !F.hayClave())))) return;
+  buscandoP = true; const it = q.items[q.idx]; if (aMano) toast('Buscando canciones parecidas…');
+  try {
+    const ts = await parecidas(t, D.pistas(q.items.map(x => x.id)));
+    if (q.items[q.idx] === it && (aMano || q.idx === q.items.length - 1)) { R.encolar(ts, aMano); if (aMano) toast(`${nC(ts.length)} parecidas a continuación`); }
+  } catch (x) { sinSeguir = t.id; if (aMano) toast(x.message); } finally { buscandoP = false; }
+}
 function restante() { const r = P.timer; if ($('#tr')) $('#tr').textContent = !r ? '' : r.fin ? 'al acabar' : hms(Math.max(0, r.hasta - Date.now()) / 1000); }
 function cola() {
   const q = R.Q(), d = q.idx + 1, s = q.items.slice(d, d + 60);
@@ -213,8 +233,8 @@ function pestana() {
 }
 function escena() {
   const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('enmusic', !!t && R.enMusic() && !/^(ia|mp):/.test(t.id)); oculto = false; pestana();
-  $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = R.grande(t?.art) || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
-  document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); bajaGrande(); cola(); tiempo(); marcar();
+  $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = R.grande(t?.art) || 'icons/icon-512.png'; $('#fondo').src = t?.art || 'icons/icon-512.png'; $('#fuente').textContent = !t ? '' : t.id.startsWith('mp:') ? 'Tu MP3' : t.id.startsWith('ia:') ? 'Música libre' : R.enMusic() ? 'YouTube Music' : 'YouTube'; ondaDe(t?.id || 'frontealo');
+  document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); bajaGrande(); barra(); cola(); tiempo(); marcar();
 }
 // Solo se puede abrir otra app justo después de un toque; si no lo hay, se avisa.
 function abreMusic(t, app) {
@@ -224,7 +244,7 @@ function abreMusic(t, app) {
   a.href = app ? 'https://music.youtube.com/' + (yt ? 'watch?v=' + v : 'search?q=' + q) : 'abrir.html#' + (yt ? 'v=' + v : 'q=' + q);
   a.click(); toast(app ? 'Abriendo la app de YouTube Music…' : 'Abriendo la web de YouTube Music…');
 }
-R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'music') abreMusic(x); else if (k === 'resuelta') repinta(); else if (k === 'toca') { if (!oculto) toast('Toca el vídeo para empezar'); } else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
+R.alPlayer((k, x) => { if (k === 'pista') { escena(); setTimeout(sigueSola, 1200); } else if (k === 'music') abreMusic(x); else if (k === 'resuelta') repinta(); else if (k === 'toca') { if (!oculto) toast('Toca el vídeo para empezar'); } else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
 new ResizeObserver(dibuja).observe($('#onda'));
 
 // ---------- diálogos y menú
@@ -292,7 +312,12 @@ const A = {
   todo: () => { R.Q().shuffle = false; R.tocar(ctxs[0].ts); }, barajar: () => { const ts = ctxs[0].ts; R.Q().shuffle = true; R.tocar(ts, Math.floor(Math.random() * ts.length)); },
   video: () => { oculto = !oculto; if (oculto) R.pausar(); pestana(); if (!oculto && !P.playing) R.alternar(); },
   alternar: () => R.alternar(), siguiente: () => R.siguiente(), anterior: () => R.anterior(), aleatorio: () => R.aleatorio(), repetir: () => R.repetir(), silencio: () => { R.silencio(); extra(); },
-  saltar: b => R.saltarA(+b.dataset.i), subir: b => R.moverCola(+b.dataset.i, -1), bajar: b => R.moverCola(+b.dataset.i, 1), quitarcola: b => R.quitarCola(+b.dataset.i), vaciar: () => R.vaciarCola(),
+  saltar: b => R.saltarA(+b.dataset.i), subir: b => R.moverCola(+b.dataset.i, -1), bajar: b => R.moverCola(+b.dataset.i, 1), quitarcola: b => R.quitarCola(+b.dataset.i), vaciar: () => { sinSeguir = R.actual()?.id; R.vaciarCola(); },
+  vercola: () => { const s = $('#stage'), v = s.classList.toggle('concola'); barra(); dibuja(); if (v) $('#cola').scrollTop = 0; }, parecidas: () => sigueSola(true), airplay: () => R.airplay(),
+  letra: () => { const t = R.actual(); if (t) window.open('https://www.google.com/search?q=' + enc(`letra ${t.artist} ${t.title}`), '_blank', 'noopener'); },
+  seguir: () => { S.settings.seguir = S.settings.seguir === false; D.guardar(); repinta(); },
+  traeryl: () => dialogo('Traer una lista de YouTube', campo('u', 'Enlace de la lista (YouTube o YouTube Music)') + '<p class="mu peq" style="margin-top:10px">En YouTube: Compartir → Copiar enlace. La lista tiene que ser pública u oculta, no privada.</p>', 'Traer', d => { const u = d.u.trim(); if (!F.ytListaEnlace(u)) return toast('Ese enlace no es de una lista que se pueda traer'); irBuscar(u); }),
+  guardaryl: b => { const p = D.crearLista(b.dataset.n || 'Lista de YouTube'); D.meterEnLista(p, ctxs[0].ts); toast('Guardada en tu Biblioteca'); location.hash = '#/lista/' + p.id; },
   expandir: abreCancion, contraer: () => cierraCancion(), addactual: () => anadirA([R.actual()]),
   timer: () => dialogo('Apagar la música', [15, 30, 45, 60, 90].map(m => `<button type="button" class="op" data-act="ptimer" data-m="${m}">En ${m} minutos</button>`).join('') + '<button type="button" class="op" data-act="ptimer" data-m="fin">Al acabar esta canción</button>' + (P.timer ? '<button type="button" class="op" data-act="qtimer">Quitar temporizador</button>' : '')),
   ptimer: b => { R.ponerTimer(b.dataset.m === 'fin' ? 'fin' : +b.dataset.m); extra(); dlg.close(); }, qtimer: () => { R.quitarTimer(); dlg.close(); },
@@ -344,6 +369,11 @@ const A = {
   'm-quita': () => { const p = D.lista(mt.ctx.lista); p.tracks = p.tracks.filter(x => x !== mt.t.id); D.guardar(); repinta(); }, 'm-sube': () => mueve(-1), 'm-baja': () => mueve(1),
   'm-copia': async () => { const t = mt.t; try { await navigator.clipboard.writeText(t.id.startsWith('yt:') ? 'https://www.youtube.com/watch?v=' + t.id.slice(3) : 'https://archive.org/details/' + enc(t.albumId)); toast('Enlace copiado'); } catch { toast('El navegador no deja copiar'); } }
 };
+async function bajaEnlace(f, u) {
+  const b = f.querySelector('button'), di = m => { const p = $('#baj-m'); if (p) p.textContent = m; }; if (!u || bajaEnlace.ya) return; bajaEnlace.ya = b.disabled = true; di('Mirando el enlace…');
+  try { const r = await descarga(u, di); di(`${nC(r.ids.length)} en Descargadas.${r.mal ? ` ${r.mal} no se ${r.mal === 1 ? 'ha' : 'han'} podido descargar.` : ''}${r.corta ? ' Se bajan 200 como máximo de cada vez.' : ''}`); toast(`${nC(r.ids.length)} en Descargadas`); if (f.isConnected) f.reset(); }
+  catch (x) { di(x.message + (x.drive ? ': en esta misma página, en «Tu carpeta de Google Drive», y vuelve a pegar el enlace.' : '')); } finally { bajaEnlace.ya = b.disabled = false; }
+}
 const irBuscar = q => { const h = '#/buscar' + (q ? '/' + enc(q) : ''); location.hash === h ? pinta() : location.hash = h; };
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (!ev.target.closest('#menu') || b) { if (b?.dataset.act !== 'menu') cierraMenu(); } if (b) A[b.dataset.act]?.(b, b.closest('.t')); });
 view.addEventListener('dblclick', ev => { const l = ev.target.closest('.t'); if (l && !ev.target.closest('button,a')) A.tocar(null, l); });
@@ -351,7 +381,7 @@ view.addEventListener('click', ev => { const l = ev.target.closest('.t'); if (l 
 for (const k of ['pointerover', 'focusin']) view.addEventListener(k, ev => { const b = ev.target.closest('[data-dato]'); if (b) $('#dato').textContent = b.dataset.dato; });
 document.addEventListener('submit', ev => { const f = ev.target, k = f.dataset.form, d = Object.fromEntries(new FormData(f));
   if (k === 'dlg') { const g = alEnviar; ev.preventDefault(); dlg.close(); g?.(d); }
-  else { ev.preventDefault(); if (k === 'buscar') irBuscar(d.q.trim()); if (k === 'clave' && d.k.trim()) { D.clave.set(d.k.trim()); pinta(); toast('Clave guardada en este dispositivo'); } } });
+  else { ev.preventDefault(); if (k === 'buscar') irBuscar(d.q.trim()); if (k === 'bajador') bajaEnlace(ev.target, d.u.trim()); if (k === 'clave' && d.k.trim()) { D.clave.set(d.k.trim()); pinta(); toast('Clave guardada en este dispositivo'); } } });
 document.addEventListener('input', ev => { if (ev.target.id === 'vol') R.volumen(+ev.target.value); if (ev.target.id === 'seek') R.irA(ev.target.value / 1000 * P.dur); if (ev.target.id === 'region') { S.settings.region = ev.target.value; D.guardar(); } });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !dlg.open) { cierraMenu(); cierraCancion(); }

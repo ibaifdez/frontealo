@@ -18,15 +18,18 @@ i.onclick=fuera;setTimeout(fuera,quieto?600:1750)})();
 <nav id="nav" aria-label="Principal"></nav>
 <main id="view" tabindex="-1"></main>
 <aside id="stage" aria-label="Reproductor">
+  <img id="fondo" alt="" aria-hidden="true">
   <button id="cerrar" data-act="contraer"><i></i><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>Volver al menú</span></button>
   <button id="vidtab" data-act="video" aria-controls="ytbox"></button>
   <div class="media"><div id="ytbox"><div id="yt"></div></div><img id="art" alt=""></div>
+  <span id="fuente"></span>
   <div class="info"><button class="tit" data-act="expandir"><b id="t-tit"></b><span id="t-art"></span></button><span class="acc" id="t-acc"></span></div>
   <div class="onda"><canvas id="onda" aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición de la canción"></div>
   <div class="tiempos"><span id="t-now">0:00</span><span id="t-dur">0:00</span></div>
   <div class="ctl" id="ctl"></div>
   <div class="extra" id="extra"></div>
   <div id="bajar"></div>
+  <div class="barra" id="barra"></div>
   <section class="cola" id="cola" aria-label="Cola"></section>
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>
