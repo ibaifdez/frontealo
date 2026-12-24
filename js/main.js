@@ -129,6 +129,7 @@ ${an.n ? `<div class="resumen"><h2>Tu ${y} en FRONTEALO</h2><p>Has escuchado <b>
 };
 V.ajustes = () => { view.innerHTML = `<div class="aj"><h1>Ajustes</h1>
 ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verificado<br><span id="sinc">${sinc()}</span></p><div class="fila"><button class="btn" data-act="sincronizar">Sincronizar ahora</button><button class="btn" data-act="salir">Cerrar sesión</button><button class="btn mal" data-act="borrarcuenta">Borrar cuenta</button></div><details><summary>Privacidad</summary><p>${C.PRIVACIDAD}</p></details></section>` : ''}
+<section><h2>¿Dónde prefieres la música?</h2><p>Para las canciones de YouTube. La música libre y tus MP3 siempre suenan en FRONTEALO.</p><div class="destinos">${[['youtube', 'YouTube', 'Suena aquí, con el vídeo a la vista. Se para al bloquear el móvil.'], ['music', 'YouTube Music', 'Se abre en su app, sin vídeo. Con Premium sigue sonando con el móvil bloqueado.']].map(([k, n, d]) => `<button data-act="destino" data-d="${k}" aria-pressed="${(S.settings.destino || 'youtube') === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></section>
 <section><h2>Clave de YouTube</h2><p>${F.hayClave() ? 'Hay una clave guardada en este dispositivo.' : 'Hace falta para buscar en YouTube. Es gratis.'}</p>
 <ol class="pasos"><li>Abre esta página con tu cuenta de Google, ponle un nombre al proyecto (por ejemplo, Frontealo) y pulsa «Crear».${copia('https://console.cloud.google.com/projectcreate', 1)}</li><li>Abre esta otra, comprueba que arriba sale tu proyecto y pulsa «Habilitar».${copia('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 1)}</li><li>Abre «Credenciales», pulsa «Crear credenciales» y elige «Clave de API».${copia('https://console.cloud.google.com/apis/credentials', 1)}</li><li>En las restricciones de la clave, elige «Sitios web» y añade estas dos direcciones:${copia('https://ibaifdez.github.io/*')}${copia('http://localhost:5173/*')}</li><li>En «Restricciones de API», marca solo esta y guarda:${copia('YouTube Data API v3')}</li><li>Copia la clave que te da Google (empieza por «AIza») y pégala aquí abajo. Puede tardar unos minutos en funcionar.</li></ol>
 <form data-form="clave" class="busca"><input type="password" name="k" autocomplete="off" aria-label="Clave de API de YouTube" placeholder="${F.hayClave() ? 'Pega otra para cambiarla' : 'Pega aquí tu clave'}"><button class="btn pri">Guardar</button></form>${F.hayClave() ? '<button class="btn mal" data-act="quitarclave">Quitar clave</button>' : ''}</section>
@@ -139,7 +140,7 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 5 · se actualiza sola.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 7 · se actualiza sola.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -180,15 +181,22 @@ function cola() {
 // YouTube solo permite reproducir con el vídeo a la vista: ocultarlo pausa y mostrarlo continúa.
 let oculto = false;
 function pestana() {
-  const y = !!R.actual()?.id.startsWith('yt:'), st = $('#stage'), b = $('#vidtab'); st.classList.toggle('esyt', y); st.classList.toggle('yt', y && !oculto);
+  const y = !!R.actual()?.id.startsWith('yt:') && !R.enMusic(), st = $('#stage'), b = $('#vidtab'); st.classList.toggle('esyt', y); st.classList.toggle('yt', y && !oculto);
   b.innerHTML = `<i>${ic(oculto ? 'arr' : 'aba')}</i>` + (oculto ? 'Mostrar vídeo y seguir' : 'Ocultar vídeo y pausar'); b.setAttribute('aria-expanded', !oculto);
 }
 function escena() {
-  const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); oculto = false; pestana();
+  const t = R.actual(), st = $('#stage'); st.classList.toggle('nada', !t); st.classList.toggle('enmusic', !!t && R.enMusic() && !/^(ia|mp):/.test(t.id)); oculto = false; pestana();
   $('#t-tit').textContent = t?.title || 'Nada sonando'; $('#t-art').textContent = t?.artist || 'Elige una canción para empezar'; $('#art').src = t?.art || 'icons/icon-512.png'; ondaDe(t?.id || 'frontealo');
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); cola(); tiempo(); marcar();
 }
-R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'resuelta') repinta(); else if (k === 'toca') { if (!oculto) toast('Toca el vídeo para empezar'); } else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
+// Solo se puede abrir otra app justo después de un toque; si no lo hay, se avisa.
+function abreMusic(t) {
+  if (navigator.userActivation && !navigator.userActivation.isActive) return toast('Pulsa reproducir para abrirla en YouTube Music');
+  const a = document.createElement('a'); a.target = '_blank'; a.rel = 'noopener';
+  a.href = t.id.startsWith('yt:') ? 'https://music.youtube.com/watch?v=' + t.id.slice(3) : 'https://music.youtube.com/search?q=' + enc(t.artist + ' ' + t.title);
+  a.click(); toast('Abriendo en YouTube Music…');
+}
+R.alPlayer((k, x) => { if (k === 'pista') escena(); else if (k === 'music') abreMusic(x); else if (k === 'resuelta') repinta(); else if (k === 'toca') { if (!oculto) toast('Toca el vídeo para empezar'); } else if (k === 'tiempo') tiempo(); else if (k === 'estado') { if (P.playing && oculto) { oculto = false; pestana(); } controles(); tiempo(); } else if (k === 'cola') { controles(); cola(); } else if (k === 'error') toast(x); else if (k === 'volumen') { const v = $('#vol'); if (v && document.activeElement !== v) extra(); } else if (k === 'timer') { P.timer && $('#tr')?.textContent ? restante() : extra(); } });
 new ResizeObserver(dibuja).observe($('#onda'));
 
 // ---------- diálogos y menú
@@ -205,7 +213,7 @@ function menu(btn, t, ctx, i) {
   mt = { t, ctx, i }; const m = $('#menu'), o = [['m-sig', 'Reproducir a continuación'], ['m-cola', 'Añadir a la cola'], ['m-lista', 'Añadir a una lista']];
   if (ctx?.lista) { if (i > 0) o.push(['m-sube', 'Mover hacia arriba']); if (i < ctx.ts.length - 1) o.push(['m-baja', 'Mover hacia abajo']); o.push(['m-quita', 'Quitar de esta lista']); }
   if (t.albumId) o.push(['m-disco', 'Ir al disco']); if (X.descargada(t.id)) o.push(['m-quitadesc', t.id.startsWith('mp:') ? 'Borrar este MP3' : 'Quitar descarga']); else if (t.id.startsWith('ia:')) o.push(['m-baja-audio', 'Descargar']);
-  if (t.id.startsWith('yt:')) o.push(['m-ytm', 'Abrir en YouTube Music']);
+  if (/^(yt|im):/.test(t.id)) o.push(['m-ytm', 'Abrir en YouTube Music']);
   if (!/^(im|mp):/.test(t.id)) o.push(['m-copia', 'Copiar enlace']);
   m.innerHTML = o.map(([a, n]) => `<button class="op" role="menuitem" data-act="${a}">${n}</button>`).join(''); m.hidden = false; const b = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, b.bottom + m.offsetHeight > innerHeight ? b.top - m.offsetHeight : b.bottom) + 'px'; m.firstElementChild.focus();
 }
@@ -237,7 +245,8 @@ const A = {
   bajardisco: async b => { const ts = (await F.iaAlbum(b.dataset.id)).tracks.filter(t => !X.descargada(t.id)); if (!ts.length) return toast('Ya está descargado'); dialogo('¿Quieres descargar este disco?', `<p class="mu">Se guardarán ${nC(ts.length)} en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { b.disabled = true; let n = 0; for (const t of ts) { b.textContent = `Descargando ${n + 1} de ${ts.length}`; try { await X.descargar(t); n++; } catch (x) { toast(x.message); break; } } b.disabled = false; b.textContent = 'Descargar disco'; if (n === ts.length) toast('Disco descargado'); if (b.isConnected) repinta(); }); },
   'm-baja-audio': () => { const t = mt.t; dialogo('¿Quieres descargar esta canción?', `<p class="mu">«${e(t.title)}» se guardará en este dispositivo, en Biblioteca, carpeta «Descargadas».</p>`, 'Descargar', async () => { toast('Descargando…'); try { await X.descargar(t); toast('Descargada: ' + t.title); if (!dlg.open) repinta(); } catch (x) { toast(x.message); } }); },
   'm-quitadesc': () => { const t = mt.t, mio = t.id.startsWith('mp:'); confirma(mio ? '¿Borrar este MP3?' : '¿Quitar la descarga?', mio ? 'Se borrará de FRONTEALO y de tus listas. El archivo original no se toca.' : 'Podrás seguir escuchándola con conexión.', mio ? 'Borrar' : 'Quitar', async () => { await X.quitar(t.id); repinta(); }); },
-  'm-ytm': () => { R.pausar(); window.open('https://music.youtube.com/watch?v=' + mt.t.id.slice(3), '_blank', 'noopener'); },
+  'm-ytm': () => { R.pausar(); abreMusic(mt.t); },
+  destino: b => { R.pausar(); S.settings.destino = b.dataset.d; D.guardar(); escena(); repinta(); toast(b.dataset.d === 'music' ? 'Las canciones se abrirán en YouTube Music' : 'Las canciones sonarán en FRONTEALO'); },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
   fuente: b => { fuente = b.dataset.f; const v = $('#q').value.trim(); irBuscar(v); }, periodo: b => { periodo = b.dataset.p; repinta(); },
   masgen: async b => { b.disabled = true; try { const p = +b.dataset.p, as = await F.iaGenero(b.dataset.g, p); $('#res .grid')?.insertAdjacentHTML('beforeend', as.map(x => carta(deAlbum(x))).join('')); b.dataset.p = p + 1; b.disabled = false; if (!as.length) b.remove(); } catch (x) { b.disabled = false; toast(x.message); } },

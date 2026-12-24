@@ -9,6 +9,7 @@ const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
 export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
 export const Q = () => S.queue;
 export const actual = () => pista(Q().items[Q().idx]?.id);
+export const enMusic = () => S.settings.destino === 'music'; // las canciones de YouTube se abren en YouTube Music
 const esYT = t => !/^(ia|mp):/.test(t?.id || ''); // YouTube o importada (que se busca en YouTube)
 
 // ---- motor de audio (música libre)
@@ -57,7 +58,7 @@ function tick(t, d) {
 let previa = null;
 function prepara() {
   const q = Q(); if (q.repeat === 'one') return;
-  const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && (!document.hidden || !esYT(t))) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
+  const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && !(esYT(t) && (document.hidden || enMusic()))) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
   if (!n || esYT(n) || descargada(n.id) || n.id.startsWith('mp:') || n.id === cargada || previa?.id === n.id) return;
   const a = new Audio(); a.preload = 'auto'; a.muted = true; a.src = iaAudio(n); previa = { id: n.id, a };
 }
@@ -77,6 +78,9 @@ async function cargar(play = true) {
   let t = actual(); if (!t) return;
   anota(); oido = 0; contada = false; ultimo = 0; cargada = t.id;
   Object.assign(P, { time: 0, dur: t.dur || 0, playing: false, cargando: play });
+  if (esYT(t) && enMusic()) {
+    motor = null; cargada = null; P.cargando = false; audio.pause(); ytp?.stopVideo?.(); guardar(); avisa('pista'); if (play) avisa('music', t); return;
+  }
   if (esYT(t)) {
     motor = 'yt'; audio.pause(); avisa('pista');
     if (t.id.startsWith('im:')) {
@@ -118,7 +122,7 @@ export const pausar = () => P.playing && alternar();
 export function siguiente(auto) {
   const q = Q(); if (!q.items.length) return;
   // YouTube no puede sonar en segundo plano: con la app oculta se pasa a la siguiente canción libre.
-  if (auto && motor === 'ia' && document.hidden) {
+  if (auto && motor === 'ia' && (document.hidden || enMusic())) {
     const vale = x => !esYT(pista(x.id)), j = q.items.findIndex((x, i) => i > q.idx && vale(x)), k = j < 0 && q.repeat === 'all' ? q.items.findIndex(vale) : j;
     if (k >= 0) { q.idx = k; return cargar(); }
   }

@@ -4,8 +4,16 @@
 <title>FRONTEALO</title><meta name="description" content="Tu música, sin planes de pago.">
 <meta name="theme-color" content="#000000"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/app.css"><script type="module" src="js/main.js"></script>
+<link rel="preload" as="image" href="icons/icon-512.png"><link rel="stylesheet" href="css/app.css"><script type="module" src="js/main.js"></script>
 </head><body class="cerrado">
+<div id="intro" aria-hidden="true"><div class="logo"><img src="icons/icon-512.png" alt=""><svg viewBox="0 0 1024 1024"><rect x="524" y="493" width="14" height="37" rx="7" style="--i:0"/><rect x="550" y="478" width="14" height="68" rx="7" style="--i:1"/><rect x="575" y="459" width="14" height="106" rx="7" style="--i:2"/><rect x="601" y="435" width="14" height="153" rx="7" style="--i:3"/><rect x="627" y="409" width="14" height="205" rx="7" style="--i:4"/><rect x="653" y="473" width="14" height="77" rx="7" style="--i:5"/><rect x="679" y="442" width="14" height="140" rx="7" style="--i:6"/><rect x="705" y="466" width="14" height="92" rx="7" style="--i:7"/><rect x="730" y="487" width="14" height="50" rx="7" style="--i:8"/><rect x="756" y="499" width="14" height="26" rx="7" style="--i:9"/></svg></div><b>FRONTEALO</b></div>
+<script>
+// Se ve una vez al abrir la app (no al actualizarse sola) y se salta con un toque.
+(function(){var i=document.getElementById('intro'),visto;try{visto=sessionStorage.intro;sessionStorage.intro=1}catch(e){}
+if(visto)return i.remove();var quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fuera(){if(i.className)return;i.className='fuera';setTimeout(function(){i.remove()},quieto?0:320)}
+i.onclick=fuera;setTimeout(fuera,quieto?600:1750)})();
+</script>
 <div id="puerta"></div>
 <nav id="nav" aria-label="Principal"></nav>
 <main id="view" tabindex="-1"></main>
