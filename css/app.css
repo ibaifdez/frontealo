@@ -100,3 +100,7 @@ input[type=email]{background:var(--s2);border:1px solid var(--line);border-radiu
 #intro svg{stroke:none}#intro rect{fill:#00e5ff;transform-box:fill-box;transform-origin:center;animation:barra .4s cubic-bezier(.23,1,.32,1) calc(.35s + var(--i)*35ms) both,onda .42s ease-in-out calc(.8s + var(--i)*45ms) 2 alternate}
 #intro b{font-size:22px;letter-spacing:.24em;margin:-34px -.24em 0 0;animation:nombre .4s ease-out .75s both}
 @keyframes efe{from{opacity:0;transform:translateY(5%) scale(.95)}}@keyframes barra{from{opacity:0;transform:scaleY(.05)}}@keyframes onda{to{transform:scaleY(.45)}}@keyframes nombre{from{opacity:0;transform:translateY(8px)}}
+#cerrar{display:none}
+@media(max-width:1020px){#stage.exp{padding-top:calc(6px + env(safe-area-inset-top))}
+.exp #cerrar{display:grid;justify-items:center;gap:6px;flex:none;min-height:56px;padding:4px 0 10px;touch-action:none}#cerrar i{width:44px;height:5px;border-radius:3px;background:var(--s3)}#cerrar span{display:flex;align-items:center;gap:6px;padding:7px 18px 7px 12px;border-radius:var(--r);background:var(--s2);border:1px solid var(--line);font-weight:600;font-size:14.5px}#cerrar svg{color:var(--cy);stroke-width:2.6}
+.exp .media,.exp .info{touch-action:none}.exp .media img{max-height:30vh}}

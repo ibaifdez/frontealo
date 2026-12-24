@@ -140,7 +140,7 @@ ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verifi
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 8 · se actualiza sola.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 9 · se actualiza sola.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -170,7 +170,7 @@ function tiempo() { $('#t-now').textContent = hms(P.time); $('#t-dur').textConte
 function controles() {
   const q = R.Q(), t = R.actual();
   $('#ctl').innerHTML = bi('aleatorio', 'alea', 'Aleatorio', q.shuffle) + bi('anterior', 'ant', 'Anterior') + `<button class="gr ${P.cargando ? 'carga' : ''}" data-act="alternar" aria-label="${P.playing ? 'Pausar' : 'Reproducir'}">${ic(P.playing ? 'pausa' : 'play')}</button>` + bi('siguiente', 'sig', 'Siguiente').replace('class="ic', 'class="sig ic') + bi('repetir', 'rep', { off: 'Repetir', all: 'Repitiendo todo', one: 'Repitiendo esta canción' }[q.repeat], q.repeat !== 'off').replace('</button>', q.repeat === 'one' ? '<small style="position:absolute;margin:22px 0 0 22px;font-size:10px">1</small></button>' : '</button>');
-  $('#t-acc').innerHTML = t ? bi('gustaactual', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id)) + bi('contraer', 'aba', 'Contraer').replace('class="ic', 'class="solom ic') : '';
+  $('#t-acc').innerHTML = t ? bi('gustaactual', D.gusta(t.id) ? 'corl' : 'cor', 'Me gusta', D.gusta(t.id)) : '';
 }
 function extra() { const v = S.settings.volume, r = P.timer; $('#extra').innerHTML = bi('silencio', v ? 'vol' : 'mudo', v ? 'Silenciar' : 'Activar sonido') + `<input id="vol" type="range" min="0" max="1" step="0.02" value="${v}" aria-label="Volumen">` + bi('timer', 'luna', 'Temporizador', !!r) + `<span class="peq mu" id="tr"></span>` + (R.actual() ? bi('addactual', 'mas', 'Añadir a una lista') : ''); restante(); }
 function restante() { const r = P.timer; if ($('#tr')) $('#tr').textContent = !r ? '' : r.fin ? 'al acabar' : hms(Math.max(0, r.hasta - Date.now()) / 1000); }
@@ -223,6 +223,26 @@ async function portada(f) { const b = await createImageBitmap(f), l = Math.min(b
 let cover;
 const mueve = d => { const p = D.lista(mt.ctx.lista), a = p.tracks, i = a.indexOf(mt.t.id), j = a.indexOf(mt.ctx.ts[mt.i + d].id); [a[i], a[j]] = [a[j], a[i]]; D.guardar(); repinta(); };
 
+// Pantalla de la canción en el móvil: se cierra con el botón, deslizando hacia abajo o con «atrás».
+const movil = matchMedia('(max-width:1020px)');
+function abreCancion() {
+  const s = $('#stage'); if (!R.actual() || !movil.matches || s.classList.contains('exp')) return;
+  s.classList.add('exp'); history.pushState({ cancion: 1 }, ''); dibuja(); $('#cerrar').focus({ preventScroll: true });
+}
+function cierraCancion() { const s = $('#stage'); if (!s.classList.contains('exp')) return; s.classList.remove('exp'); if (history.state?.cancion) history.back(); }
+addEventListener('popstate', () => { if (!history.state?.cancion) $('#stage').classList.remove('exp'); });
+{
+  const s = $('#stage'); let y0 = null, t0 = 0, dy = 0;
+  s.addEventListener('touchstart', ev => { y0 = s.classList.contains('exp') && ev.touches.length === 1 && ev.target.closest('#cerrar,.media,.info') ? ev.touches[0].clientY : null; t0 = ev.timeStamp; dy = 0; }, { passive: true });
+  s.addEventListener('touchmove', ev => { if (y0 == null) return; dy = Math.max(0, ev.touches[0].clientY - y0); if (dy > 6) { s.style.transition = 'none'; s.style.transform = `translateY(${dy}px)`; if (ev.cancelable) ev.preventDefault(); } }, { passive: false });
+  const suelta = ev => {
+    if (y0 == null) return; y0 = null; const cierra = ev.type === 'touchend' && (dy > 120 || (dy > 30 && dy / (ev.timeStamp - t0) > .5));
+    if (dy <= 6) return; if (ev.cancelable) ev.preventDefault();
+    s.style.transition = 'transform .22s cubic-bezier(.23,1,.32,1)'; s.style.transform = cierra ? 'translateY(100%)' : 'translateY(0)';
+    setTimeout(() => { s.style.transition = s.style.transform = ''; if (cierra) cierraCancion(); }, 230);
+  };
+  s.addEventListener('touchend', suelta); s.addEventListener('touchcancel', suelta);
+}
 const A = {
   tocar: (b, l) => { const c = ctxs[l.dataset.c], i = +l.dataset.i; R.actual()?.id === c.ts[i].id ? R.alternar() : R.tocar(c.ts, i); },
   gusta: (b, l) => { const t = ctxs[l.dataset.c].ts[l.dataset.i], g = D.alternarGusta(t); b.outerHTML = bi('gusta', g ? 'corl' : 'cor', 'Me gusta', g); controles(); toast(g ? 'Añadida a Me gusta' : 'Quitada de Me gusta'); },
@@ -233,7 +253,7 @@ const A = {
   video: () => { oculto = !oculto; if (oculto) R.pausar(); pestana(); if (!oculto && !P.playing) R.alternar(); },
   alternar: () => R.alternar(), siguiente: () => R.siguiente(), anterior: () => R.anterior(), aleatorio: () => R.aleatorio(), repetir: () => R.repetir(), silencio: () => { R.silencio(); extra(); },
   saltar: b => R.saltarA(+b.dataset.i), subir: b => R.moverCola(+b.dataset.i, -1), bajar: b => R.moverCola(+b.dataset.i, 1), quitarcola: b => R.quitarCola(+b.dataset.i), vaciar: () => R.vaciarCola(),
-  expandir: () => { if (R.actual()) { $('#stage').classList.add('exp'); dibuja(); } }, contraer: () => $('#stage').classList.remove('exp'), addactual: () => anadirA([R.actual()]),
+  expandir: abreCancion, contraer: () => cierraCancion(), addactual: () => anadirA([R.actual()]),
   timer: () => dialogo('Apagar la música', [15, 30, 45, 60, 90].map(m => `<button type="button" class="op" data-act="ptimer" data-m="${m}">En ${m} minutos</button>`).join('') + '<button type="button" class="op" data-act="ptimer" data-m="fin">Al acabar esta canción</button>' + (P.timer ? '<button type="button" class="op" data-act="qtimer">Quitar temporizador</button>' : '')),
   ptimer: b => { R.ponerTimer(b.dataset.m === 'fin' ? 'fin' : +b.dataset.m); extra(); dlg.close(); }, qtimer: () => { R.quitarTimer(); dlg.close(); },
   vermas: b => { b.previousElementSibling.classList.add('toda'); b.remove(); },
@@ -280,7 +300,7 @@ document.addEventListener('submit', ev => { const f = ev.target, k = f.dataset.f
   else { ev.preventDefault(); if (k === 'buscar') irBuscar(d.q.trim()); if (k === 'clave' && d.k.trim()) { D.clave.set(d.k.trim()); pinta(); toast('Clave guardada en este dispositivo'); } } });
 document.addEventListener('input', ev => { if (ev.target.id === 'vol') R.volumen(+ev.target.value); if (ev.target.id === 'seek') R.irA(ev.target.value / 1000 * P.dur); if (ev.target.id === 'region') { S.settings.region = ev.target.value; D.guardar(); } });
 document.addEventListener('keydown', ev => {
-  if (ev.key === 'Escape') { cierraMenu(); $('#stage').classList.remove('exp'); }
+  if (ev.key === 'Escape' && !dlg.open) { cierraMenu(); cierraCancion(); }
   if (document.body.classList.contains('cerrado') || dlg.open || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches('input,textarea,select')) return;
   const k = ev.key.toLowerCase(); if (k === ' ' && ev.target.closest('button,a,summary')) return;
   const f = { ' ': () => R.alternar(), arrowright: () => ev.shiftKey ? R.siguiente() : R.irA(P.time + 10), arrowleft: () => ev.shiftKey ? R.anterior() : R.irA(P.time - 10), arrowup: () => { R.volumen(Math.min(1, S.settings.volume + .05)); extra(); }, arrowdown: () => { R.volumen(Math.max(0, S.settings.volume - .05)); extra(); }, m: A.silencio, l: A.gustaactual, s: () => R.aleatorio(), r: () => R.repetir(), '/': () => { location.hash = '#/buscar'; setTimeout(() => $('#q')?.focus(), 50); } }[k];
