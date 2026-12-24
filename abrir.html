@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abriendo YouTube Music…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;text-align:center;background:#000;color:#f2f8fa;font:17px system-ui,sans-serif}a{color:#00e5ff}</style></head>
+<body><p>Abriendo la web de YouTube Music…</p><a href="./">Volver a FRONTEALO</a>
+<script>
+// Redirigir desde aquí, sin un toque directo sobre el enlace, evita que el iPhone salte a la app.
+var p = new URLSearchParams(location.hash.slice(1)), v = p.get('v') || '', q = p.get('q') || '';
+if (/^[\w-]{11}$/.test(v)) location.replace('https://music.youtube.com/watch?v=' + v);
+else if (q) location.replace('https://music.youtube.com/search?q=' + encodeURIComponent(q.slice(0, 300)));
+</script></body></html>
