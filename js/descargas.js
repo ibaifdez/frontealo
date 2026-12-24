@@ -49,13 +49,25 @@ async function etiquetas(f) {
 }
 const duracion = f => new Promise(ok => { const a = new Audio(), u = URL.createObjectURL(f), x = d => { clearTimeout(t); URL.revokeObjectURL(u); ok(d); }, t = setTimeout(x, 6000, 0); a.preload = 'metadata'; a.onloadedmetadata = () => x(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => x(-1); a.src = u; });
 export async function anadirMios(fs) {
-  let n = 0, mal = 0;
+  let n = 0, mal = 0; const ids = [];
   for (const f of fs) {
     const dur = await duracion(f); if (dur < 0) { mal++; continue; }
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())), id = 'mp:' + [...h.slice(0, 10)].map(x => x.toString(16).padStart(2, '0')).join('');
-    if (hay.has(id)) continue;
+    ids.push(id); if (hay.has(id)) continue;
     const e = await etiquetas(f).catch(() => ({})), nom = f.name.replace(/\.\w+$/, '').replace(/_/g, ' '), [a, ...r] = nom.split(' - ');
     await mete(id, f.slice(0, f.size, f.type || 'audio/mpeg')); recordar({ id, title: e.title || (r.length ? r.join(' - ') : nom), artist: e.artist || (r.length ? a : 'Tu música'), album: e.album || '', art: '', dur }); n++;
   }
-  guardar(); return { n, mal };
+  guardar(); return { n, mal, ids };
+}
+// Pone los MP3 del usuario en una lista: ocupan el sitio de la misma canción o, si no está, van al final.
+const llano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export function ponEnLista(p, ids, pista) {
+  let casan = 0;
+  for (const id of ids) {
+    if (p.tracks.includes(id)) continue;
+    const m = pista(id), mt = llano(m.title), todo = ` ${llano(m.artist)} ${mt} `;
+    const i = p.tracks.findIndex(x => { if (x.startsWith('mp:')) return false; const t = pista(x); return t && mt && llano(t.title) === mt && t.artist.split(/,|&/).some(a => llano(a) && todo.includes(` ${llano(a)} `)); });
+    if (i < 0) p.tracks.push(id); else { p.tracks[i] = id; casan++; }
+  }
+  guardar(); return casan;
 }
