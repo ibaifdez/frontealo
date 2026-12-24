@@ -1,4 +1,4 @@
-import { ponLista } from './listas.js';
+import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js';
 import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
@@ -167,7 +167,7 @@ ${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en l
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 16 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 17 · se actualiza sola.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -246,9 +246,6 @@ function menu(btn, t, ctx, i) {
   m.innerHTML = o.map(([a, n]) => `<button class="op" role="menuitem" data-act="${a}">${n}</button>`).join(''); m.hidden = false; const b = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, b.bottom + m.offsetHeight > innerHeight ? b.top - m.offsetHeight : b.bottom) + 'px'; m.firstElementChild.focus();
 }
 function pideArchivo(accept, varios) { return new Promise(ok => { const f = $('#file'); f.multiple = !!varios; f.accept = accept; f.value = ''; f.onchange = () => { ok(varios ? [...f.files] : f.files[0]); f.multiple = false; }; f.click(); }); }
-async function portada(f, gris) { const b = await createImageBitmap(f), l = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d'); g.drawImage(b, (b.width - l) / 2, (b.height - l) / 2, l, l, 0, 0, 400, 400);
-  if (gris) { const d = g.getImageData(0, 0, 400, 400), p = d.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]; g.putImageData(d, 0, 0); }
-  return c.toDataURL('image/jpeg', .82); }
 let cover;
 const mueve = d => { const p = D.lista(mt.ctx.lista), a = p.tracks, i = a.indexOf(mt.t.id), j = a.indexOf(mt.ctx.ts[mt.i + d].id); [a[i], a[j]] = [a[j], a[i]]; D.guardar(); repinta(); };
 
@@ -331,8 +328,8 @@ const A = {
   listanueva: () => { const ts = paraAnadir; dialogo('Nueva lista', campo('name', 'Nombre', 'Mi lista') + selCarpeta(), 'Crear', d => { const p = D.crearLista(d.name.trim() || 'Mi lista', d.folder || ''); D.meterEnLista(p, ts); toast('Añadida a ' + p.name); }); },
   meter: b => { const p = D.lista(b.dataset.id), n = D.meterEnLista(p, paraAnadir); dlg.close(); toast(n ? 'Añadida a ' + p.name : 'Ya estaba en ' + p.name); },
   editlista: b => { const p = D.lista(b.dataset.id); cover = p.cover; dialogo('Editar lista', campo('name', 'Nombre', p.name) + campo('desc', 'Descripción', p.desc) + selCarpeta(p.folder) + `<label>Portada</label><button type="button" class="btn" data-act="eligeportada">${p.cover ? 'Cambiar imagen' : 'Elegir imagen'}</button> <button type="button" class="btn" data-act="eligeportada" data-gris="1">Elegir en blanco y negro</button> ${p.cover ? '<button type="button" class="btn" data-act="quitaportada">Quitar</button>' : ''}<p style="margin-top:18px"><button type="button" class="btn mal" data-act="borrarlista" data-id="${e(p.id)}">Eliminar lista</button></p>`, 'Guardar', d => { p.name = d.name.trim() || p.name; p.desc = d.desc.trim(); if ('folder' in d) p.folder = d.folder; p.cover = cover; D.guardar(); repinta(); }); },
-  tocaportada: async b => { const f = await pideArchivo('image/*'); if (!f) return; try { D.lista(b.dataset.id).cover = await portada(f); D.guardar(); toast('Portada cambiada'); repinta(); } catch { toast('No puedo abrir esa imagen'); } },
-  eligeportada: async b => { const f = await pideArchivo('image/*'); if (!f) return; try { cover = await portada(f, b.dataset.gris); b.textContent = 'Imagen elegida ✓'; } catch { toast('No puedo abrir esa imagen'); } }, quitaportada: b => { cover = ''; b.textContent = 'Se quitará al guardar'; },
+  tocaportada: async b => { const f = await pideArchivo('image/*'); if (!f) return; try { const c = await encuadra(f); if (!c) return; D.lista(b.dataset.id).cover = c; D.guardar(); toast('Portada cambiada'); repinta(); } catch { toast('No puedo abrir esa imagen'); } },
+  eligeportada: async b => { const f = await pideArchivo('image/*'); if (!f) return; try { const c = await encuadra(f, b.dataset.gris); if (!c) return; cover = c; b.textContent = 'Imagen elegida ✓'; } catch { toast('No puedo abrir esa imagen'); } }, quitaportada: b => { cover = ''; b.textContent = 'Se quitará al guardar'; },
   borrarlista: b => { const id = b.dataset.id; confirma('¿Eliminar la lista?', 'Las canciones que tengas en Me gusta no se borran.', 'Eliminar', () => { S.playlists = S.playlists.filter(p => p.id !== id); D.guardar(); location.hash = '#/biblioteca'; }); },
   nuevacarpeta: () => dialogo('Nueva carpeta', campo('name', 'Nombre', 'Mi carpeta'), 'Crear', d => { S.folders.push({ id: D.uid(), name: d.name.trim() || 'Mi carpeta' }); D.guardar(); repinta(); }),
   editcarpeta: b => { const f = S.folders.find(x => x.id === b.dataset.id); dialogo('Cambiar nombre', campo('name', 'Nombre', f.name), 'Guardar', d => { f.name = d.name.trim() || f.name; D.guardar(); repinta(); }); },
@@ -375,7 +372,7 @@ ponLista().then(si => { if (si) { if (!dlg.open && !document.activeElement?.matc
 // Actualización automática: si hay versión nueva y no suena nada, se recarga sola; si no, al pausar.
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker; let nueva = false, habia = !!sw.controller;
-  const aplica = () => { if (nueva && !P.playing && !P.cargando && !dlg.open && !document.activeElement?.matches('input')) { nueva = false; D.guardarYa().finally(() => location.reload()); } };
+  const aplica = () => { if (nueva && !P.playing && !P.cargando && !$('dialog[open]') && !document.activeElement?.matches('input')) { nueva = false; D.guardarYa().finally(() => location.reload()); } };
   sw.addEventListener('controllerchange', () => { if (habia) { nueva = true; aplica(); } habia = true; });
   R.alPlayer(k => k === 'estado' && setTimeout(aplica, 1500));
   sw.register('sw.js', { updateViaCache: 'none' }).then(r => { const mira = () => { if (!document.hidden) { r.update().catch(() => {}); aplica(); } }; document.addEventListener('visibilitychange', mira); setInterval(mira, 1800000); }).catch(() => {});
