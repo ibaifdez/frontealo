@@ -61,12 +61,22 @@ export async function anadirMios(fs) {
 }
 // Pone los MP3 del usuario en una lista: ocupan el sitio de la misma canción o, si no está, van al final (salvo con «soloCasan»).
 const llano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// ¿Es el título del MP3 el de esta canción? Vale con texto de más («Álbum | Canción», «Canción - Hosted by…») o cortado con «...», pero no otra versión.
+const OTRA = /\b(remix|rmx|live|directo|acoustic|acustico|acustica|instrumental|karaoke|slowed|sped|speed|nightcore|cover|edit|mix)\b/;
+function mismoTitulo(mp3, tema) {
+  const a = llano(mp3), b = llano(tema); if (!a || !b) return 0; if (a === b) return 2;
+  const corte = mp3.match(/^(.*?)\s*(?:\.{3,}|…)\s*$/); if (corte) { const c = llano(corte[1]); return c.length > 5 && b.startsWith(c) ? 1 : 0; }
+  if (OTRA.test(a) && !OTRA.test(b)) return 0;
+  return mp3.split(/\s+[-–—|]\s+/).some(x => llano(x) === b) ? 1 : 0;
+}
 export function ponEnLista(p, ids, pista, soloCasan) {
   let casan = 0;
   for (const id of ids) {
     if (p.tracks.includes(id)) continue;
-    const m = pista(id), mt = llano(m.title), todo = ` ${llano(m.artist)} ${mt} `;
-    const i = p.tracks.findIndex(x => { if (x.startsWith('mp:')) return false; const t = pista(x); return t && mt && llano(t.title) === mt && t.artist.split(/,|&/).some(a => llano(a) && todo.includes(` ${llano(a)} `)); });
+    const m = pista(id), todo = ` ${llano(m.artist)} ${llano(m.title)} `;
+    // Primero el título exacto; si no lo hay, el que encaje en parte.
+    const casa = n => p.tracks.findIndex(x => { if (x.startsWith('mp:')) return false; const t = pista(x); return t && mismoTitulo(m.title, t.title) >= n && t.artist.split(/,|&/).some(a => llano(a) && todo.includes(` ${llano(a)} `)); });
+    let i = casa(2); if (i < 0) i = casa(1);
     if (i < 0) { if (!soloCasan) p.tracks.push(id); } else { p.tracks[i] = id; casan++; }
   }
   guardar(); return casan;
