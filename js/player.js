@@ -26,7 +26,17 @@ audio.onerror = () => motor === 'ia' && audio.getAttribute('src') && fallo('No s
 
 // ---- motor de YouTube (reproductor oficial, siempre visible)
 let ytp, ytListo;
-const opcionesYT = alListo => ({ width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+// En el iPhone, con «playsinline» a 0 YouTube abre el vídeo en el reproductor del sistema, que es el que tiene PiP.
+export const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const modoPip = () => esIOS && localStorage.getItem('pip:iphone') === '1';
+export async function ponPip(si) {
+  si ? localStorage.setItem('pip:iphone', '1') : localStorage.removeItem('pip:iphone');
+  if (!ytp) return avisa('flotante');
+  // El reproductor se crea de nuevo, porque YouTube solo lee esa opción al empezar.
+  const t = P.time, id = cargada, suyo = motor === 'yt' && id?.startsWith('yt:'); ytp.destroy(); ytp = ytListo = null; P.playing = P.cargando = false; avisa('flotante'); avisa('estado');
+  const y = await youtube(); y.setVolume(S.settings.volume * 100); if (suyo && cargada === id) y.cueVideoById(id.slice(3), t);
+}
+const opcionesYT = alListo => ({ width: '100%', height: '100%', playerVars: { playsinline: modoPip() ? 0 : 1, rel: 0, origin: location.origin },
   events: { onReady: alListo, onStateChange: e => {
     if (motor !== 'yt' || e.target !== ytp) return;
     if (e.data === 1) estado(true); else if (e.data === 2) estado(false); else if (e.data === 0) fin();
@@ -35,9 +45,9 @@ const opcionesYT = alListo => ({ width: '100%', height: '100%', playerVars: { pl
 function youtube() {
   if (ventana) return flotaListo;
   return ytListo ||= new Promise((ok, ko) => {
-    window.onYouTubeIframeAPIReady = () => {
-      ytp = new YT.Player('yt', opcionesYT(() => ok(ytp)));
-    };
+    const crea = () => { ytp = new YT.Player('yt', opcionesYT(() => ok(ytp))); };
+    if (window.YT?.Player) return crea();
+    window.onYouTubeIframeAPIReady = crea;
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
     s.onerror = () => { ytListo = null; s.remove(); ko(new Error('No se puede conectar con YouTube')); };
     document.head.append(s);
