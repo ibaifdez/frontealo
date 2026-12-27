@@ -404,10 +404,17 @@ view.addEventListener('click', ev => { const l = ev.target.closest('.t'); if (l 
 for (const k of ['pointerover', 'focusin']) view.addEventListener(k, ev => { const b = ev.target.closest('[data-dato]'); if (b) $('#dato').textContent = b.dataset.dato; });
 document.addEventListener('submit', ev => { const f = ev.target, k = f.dataset.form, d = Object.fromEntries(new FormData(f));
   if (k === 'dlg') { const g = alEnviar; ev.preventDefault(); dlg.close(); g?.(d); }
-  else { ev.preventDefault(); if (k === 'buscar') irBuscar(d.q.trim()); if (k === 'bajador') bajaEnlace(ev.target, d.u.trim()); if (k === 'clave' && d.k.trim()) { D.clave.set(d.k.trim()); pinta(); toast('Clave guardada en este dispositivo'); } } });
-  if (k === 'puente') { S.settings.puenteYT = d.u.trim(); D.guardar(); R.pausar(); escena(); pinta(); toast('Servidor de audio guardado'); }
-  document.addEventListener('input', ev => { if (ev.target.id === 'vol') R.volumen(+ev.target.value); if (ev.target.id === 'seek') R.irA(ev.target.value / 1000 * P.dur); if (ev.target.id === 'region') { S.settings.region = ev.target.value; D.guardar(); } });
+  else {
+    ev.preventDefault();
+    if (k === 'buscar') irBuscar(d.q.trim());
+    if (k === 'bajador') bajaEnlace(ev.target, d.u.trim());
+    if (k === 'clave' && d.k.trim()) { D.clave.set(d.k.trim()); pinta(); toast('Clave guardada en este dispositivo'); }
+    if (k === 'puente') { S.settings.puenteYT = d.u.trim(); D.guardar(); R.pausar(); escena(); pinta(); toast('Servidor de audio guardado'); }
+  }
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'vol') R.volumen(+ev.target.value); if (ev.target.id === 'seek') R.irA(ev.target.value / 1000 * P.dur); if (ev.target.id === 'region') { S.settings.region = ev.target.value; D.guardar(); } });
 document.addEventListener('keydown', ev => {
+
   if (ev.key === 'Escape' && !dlg.open) { cierraMenu(); cierraCancion(); }
   if (document.body.classList.contains('cerrado') || dlg.open || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches('input,textarea,select')) return;
   const k = ev.key.toLowerCase(); if (k === ' ' && ev.target.closest('button,a,summary')) return;
