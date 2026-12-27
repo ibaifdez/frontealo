@@ -7,14 +7,15 @@ const oyentes = new Set();
 export const alPlayer = f => oyentes.add(f);
 const avisa = (tipo, dato) => oyentes.forEach(f => f(tipo, dato));
 export const P = { playing: false, time: 0, dur: 0, cargando: false, timer: null };
-// Las portadas del catálogo tienen una versión más grande para el reproductor y la pantalla de bloqueo.
 export const grande = u => /dzcdn\.net/.test(u || '') ? u.replace('250x250', '500x500') : u;
 export const Q = () => S.queue;
 export const actual = () => pista(Q().items[Q().idx]?.id);
-export const enMusic = () => S.settings.destino === 'music'; // las canciones de YouTube se abren en YouTube Music
-const esYT = t => !/^(ia|mp):/.test(t?.id || ''); // YouTube o importada (que se busca en YouTube)
+export const enMusic = () => S.settings.destino === 'music';
+export const puenteYT = () => (S.settings.puenteYT || '').trim().replace(/\/+$/, '');
+const esYT = t => !/^(ia|mp):/.test(t?.id || '');
+const usaAudioNativo = t => !esYT(t) || (!enMusic() && !!puenteYT());
 
-// ---- motor de audio (música libre)
+// ---- motor de audio nativo (música libre, tus MP3 y YouTube vía servidor puente)
 const audio = new Audio(); audio.preload = 'auto';
 let local = null, motor = null, oido = 0, contada = false, ultimo = 0, errores = 0, cargada = null;
 audio.ontimeupdate = () => motor === 'ia' && tick(audio.currentTime, audio.duration);
@@ -24,15 +25,13 @@ audio.onwaiting = () => { P.cargando = true; avisa('estado'); };
 audio.onended = () => motor === 'ia' && fin();
 audio.onerror = () => motor === 'ia' && audio.getAttribute('src') && fallo('No se ha podido cargar esta canción');
 
-// ---- motor de YouTube (reproductor oficial, siempre visible)
+// ---- motor de YouTube (reproductor oficial iframe, si no hay servidor puente)
 let ytp, ytListo;
-// En el iPhone, con «playsinline» a 0 YouTube abre el vídeo en el reproductor del sistema, que es el que tiene PiP.
 export const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const modoPip = () => esIOS && localStorage.getItem('pip:iphone') === '1';
 export async function ponPip(si) {
   si ? localStorage.setItem('pip:iphone', '1') : localStorage.removeItem('pip:iphone');
   if (!ytp) return avisa('flotante');
-  // El reproductor se crea de nuevo, porque YouTube solo lee esa opción al empezar.
   const t = P.time, id = cargada, suyo = motor === 'yt' && id?.startsWith('yt:'); ytp.destroy(); ytp = ytListo = null; P.playing = P.cargando = false; avisa('flotante'); avisa('estado');
   const y = await youtube(); y.setVolume(S.settings.volume * 100); if (suyo && cargada === id) y.cueVideoById(id.slice(3), t);
 }
@@ -48,12 +47,12 @@ function youtube() {
     const crea = () => { ytp = new YT.Player('yt', opcionesYT(() => ok(ytp))); };
     if (window.YT?.Player) return crea();
     window.onYouTubeIframeAPIReady = crea;
-    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    const s = document.createElement('script'); s.src = 'https://youtube.com' + '/iframe_api';
     s.onerror = () => { ytListo = null; s.remove(); ko(new Error('No se puede conectar con YouTube')); };
     document.head.append(s);
   });
 }
-// Ventana flotante: el reproductor oficial, entero y a la vista, encima de las demás ventanas.
+
 let ventana = null, flotaListo = null;
 export const flotando = () => !!ventana;
 export const hayFlotante = () => 'documentPictureInPicture' in window;
@@ -62,18 +61,16 @@ export async function flotante() {
   if (motor !== 'yt' || !ytp || !cargada?.startsWith('yt:')) return;
   const v = await documentPictureInPicture.requestWindow({ width: 460, height: 300 }), base = ytp, id = cargada, seg = P.time, suena = P.playing || P.cargando, d = v.document;
   ventana = v; ytp = null; base.pauseVideo(); if (suena) { P.playing = false; P.cargando = true; }
-  // Dentro va una página propia, para que YouTube sepa desde qué web se reproduce.
   d.title = 'FRONTEALO'; d.body.style.cssText = 'margin:0;height:100vh;background:#000;overflow:hidden'; const m = d.createElement('iframe'); m.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; m.style.cssText = 'width:100%;height:100%;border:0;display:block';
   flotaListo = new Promise((ok, ko) => {
     m.onload = () => {
       const w = m.contentWindow, s = w.document.createElement('script');
       w.onYouTubeIframeAPIReady = () => { const y = new w.YT.Player('yt', opcionesYT(() => { if (ventana !== v) return; ytp = y; y.setVolume(S.settings.volume * 100); ok(y);
         if (cargada === id) suena ? y.loadVideoById(id.slice(3), seg) : y.cueVideoById(id.slice(3), seg); })); };
-      s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ko(new Error('No se puede conectar con YouTube')); v.close(); }; w.document.head.append(s);
+      s.src = 'https://youtube.com' + '/iframe_api'; s.onerror = () => { ko(new Error('No se puede conectar con YouTube')); v.close(); }; w.document.head.append(s);
     };
     m.src = new URL('flotante.html', location.href.split(/[?#]/)[0]).href; d.body.append(m);
   }); flotaListo.catch(() => {});
-  // Al cerrarla, la canción sigue en la app por donde iba.
   v.addEventListener('pagehide', () => {
     const t = P.time, sigue = P.playing || P.cargando; ventana = flotaListo = null; ytp = base; avisa('flotante');
     if (motor === 'yt' && cargada?.startsWith('yt:')) { P.playing = false; P.cargando = sigue; const i = cargada.slice(3); volumen(S.settings.volume); sigue ? base.loadVideoById(i, t) : base.cueVideoById(i, t); avisa('estado'); }
@@ -94,14 +91,15 @@ function tick(t, d) {
   else if (contada && Math.floor(oido) % 10 === 0) anota();
   avisa('tiempo');
 }
-// Con la pantalla apagada, un silencio largo entre canciones puede hacer que el móvil duerma la app:
-// la siguiente se descarga antes de que acabe esta.
+
 let previa = null;
 function prepara() {
   const q = Q(); if (q.repeat === 'one') return;
-  const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && !(esYT(t) && (document.hidden || enMusic()))) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
-  if (!n || esYT(n) || descargada(n.id) || n.id.startsWith('mp:') || n.id === cargada || previa?.id === n.id) return;
-  const a = new Audio(); a.preload = 'auto'; a.muted = true; a.src = iaAudio(n); previa = { id: n.id, a };
+  const n = q.items.slice(q.idx + 1).map(x => pista(x.id)).find(t => t && usaAudioNativo(t)) || (q.repeat === 'all' ? pista(q.items[0].id) : null);
+  if (!n || !usaAudioNativo(n) || descargada(n.id) || n.id.startsWith('mp:') || n.id === cargada || previa?.id === n.id) return;
+  const a = new Audio(); a.preload = 'auto'; a.muted = true;
+  a.src = n.id.startsWith('yt:') ? `${puenteYT()}/stream?id=${n.id.slice(3)}` : iaAudio(n);
+  previa = { id: n.id, a };
 }
 function anota() { if (contada) { const h = S.history.at(-1); if (h && h.id === cargada) { h.s = Math.round(oido); guardar(); } } }
 function fallo(msg) {
@@ -122,7 +120,7 @@ async function cargar(play = true) {
   if (esYT(t) && enMusic()) {
     motor = null; cargada = null; P.cargando = false; audio.pause(); ytp?.stopVideo?.(); guardar(); avisa('pista'); if (play) avisa('music', t); return;
   }
-  if (esYT(t)) {
+  if (esYT(t) && !puenteYT()) {
     motor = 'yt'; audio.pause(); avisa('pista');
     if (t.id.startsWith('im:')) {
       ytp?.stopVideo?.(); const im = t.id;
@@ -131,17 +129,25 @@ async function cargar(play = true) {
     }
     try { const y = await youtube(); if (cargada !== t.id || motor !== 'yt') return;
       volumen(S.settings.volume); play ? y.loadVideoById(t.id.slice(3)) : y.cueVideoById(t.id.slice(3));
-      // En iPhone el primer vídeo no arranca solo: hay que tocarlo.
-      const id = t.id; if (play) setTimeout(() => { if (cargada === id && motor === 'yt' && !P.playing && [-1, 5].includes(y.getPlayerState?.()) && !(y.getCurrentTime?.() > .5)) { // si el tiempo avanza, es un anuncio
+      const id = t.id; if (play) setTimeout(() => { if (cargada === id && motor === 'yt' && !P.playing && [-1, 5].includes(y.getPlayerState?.()) && !(y.getCurrentTime?.() > .5)) {
         P.cargando = false; avisa('estado'); avisa('toca'); } }, 3500);
     } catch (e) { fallo(e.message); }
   } else {
     motor = 'ia'; ytp?.stopVideo?.(); ventana?.close(); avisa('pista');
+    if (t.id.startsWith('im:')) {
+      const im = t.id;
+      try { t = await resolver(t); avisa('resuelta'); if (cargada !== im) return; cargada = t.id; avisa('pista'); }
+      catch (e) { if (cargada === im) { errores = 9; fallo(e.message); cargada = null; } return; }
+    }
     if (descargada(t.id) || t.id.startsWith('mp:')) {
       audio.pause(); const b = await audioDe(t.id).catch(() => null); if (cargada !== t.id) return;
       if (!b) return fallo('Este MP3 está guardado en otro dispositivo');
       if (local) URL.revokeObjectURL(local); audio.src = local = URL.createObjectURL(b);
-    } else audio.src = iaAudio(t);
+    } else if (t.id.startsWith('yt:')) {
+      audio.src = `${puenteYT()}/stream?id=${t.id.slice(3)}`;
+    } else {
+      audio.src = iaAudio(t);
+    }
     volumen(S.settings.volume);
     if (play) audio.play().catch(e => { if (e.name === 'NotAllowedError') estado(false); });
   }
@@ -163,11 +169,9 @@ export function alternar() {
 export const pausar = () => P.playing && alternar();
 export function siguiente(auto) {
   const q = Q(); if (!q.items.length) return;
-  // YouTube no puede sonar en segundo plano: con la app oculta se pasa a la siguiente canción libre.
   if (auto && motor === 'ia' && (document.hidden || enMusic())) {
-    const vale = x => !esYT(pista(x.id)), j = q.items.findIndex((x, i) => i > q.idx && vale(x)), k = j < 0 && q.repeat === 'all' ? q.items.findIndex(vale) : j;
+    const vale = x => usaAudioNativo(pista(x.id)), j = q.items.findIndex((x, i) => i > q.idx && vale(x)), k = j < 0 && q.repeat === 'all' ? q.items.findIndex(vale) : j;
     if (k >= 0) { q.idx = k; return cargar(); }
-    // Ya no queda nada que pueda sonar de fondo: sigue con tus propios MP3.
     if (S.settings.seguir !== false && q.repeat === 'off') {
       const mios = Object.keys(S.tracks).filter(i => i.startsWith('mp:') && i !== cargada && descargada(i)), hechas = new Set(q.items.map(x => x.id)), r = mios.filter(i => !hechas.has(i));
       const pon = r.length ? r : mios; for (let i = pon.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pon[i], pon[j]] = [pon[j], pon[i]]; }
@@ -188,7 +192,6 @@ export function irA(s) {
 export function volumen(v) {
   S.settings.volume = v; audio.volume = v; ytp?.setVolume?.(v * 100); if (v > 0) ytp?.unMute?.(); guardar(); avisa('volumen');
 }
-// Enviar el sonido a otro altavoz: lo ofrece Safari, y solo con lo que suena sin vídeo.
 audio.setAttribute('x-webkit-airplay', 'allow');
 export const hayAirplay = () => motor === 'ia' && !!audio.webkitShowPlaybackTargetPicker;
 export const airplay = () => audio.webkitShowPlaybackTargetPicker?.();
@@ -231,7 +234,8 @@ export function quitarTimer() { clearInterval(P.timer?.id); P.timer = null; avis
 // ---- controles del sistema (pantalla de bloqueo, auriculares)
 function sesion() {
   const m = navigator.mediaSession, t = actual(); if (!m || !t || motor !== 'ia') return;
-  m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: grande(t.art) }] : [] });
+  const art = t.art ? [{ src: grande(t.art) }] : new Array();
+  m.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: art });
   m.playbackState = P.playing || P.cargando ? 'playing' : 'paused'; posicion();
 }
 function posicion() { if (motor === 'ia' && P.dur) try { navigator.mediaSession.setPositionState({ duration: P.dur, position: Math.min(P.time, P.dur), playbackRate: 1 }); } catch {} }
