@@ -1,5 +1,5 @@
 import { ponLista } from './listas.js'; import { encuadra } from './encuadre.js'; import { portadas, novedades, parecidas } from './catalogo.js';
-import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js'; import { descarga } from './bajador.js';
+import * as D from './store.js'; import * as F from './sources.js'; import * as R from './player.js'; import * as C from './cuenta.js'; import { importarListas, resolver } from './importar.js'; import * as X from './descargas.js'; import * as G from './drive.js'; import { descarga } from './bajador.js';
 const { P } = R, $ = s => document.querySelector(s), view = $('#view');
 const S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } });
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -32,7 +32,7 @@ function botonBaja(t) {
 function bajaGrande() {
   const t = R.actual(), c = $('#bajar'), f = t?.id.slice(0, 2); if (!t || f === 'im') return c.innerHTML = '';
   const ya = X.descargada(t.id), b = bajando.has(t.id);
-  c.innerHTML = f === 'yt' ? `<button class="btn" data-act="musicactual">${ic('baja')}Descargar en YouTube Music</button>` : `<button class="btn ${ya ? 'ya' : 'pri'}" data-act="bajaactual" ${b ? 'disabled' : ''}>${ic(ya ? 'hecho' : 'baja')}${b ? 'Descargando…' : ya ? 'Descargada' : 'Descargar canción'}</button>`;
+  c.innerHTML = f === 'yt' ? `<button class="btn" data-act="musicactual">${R.esIOS ? ic('sig') + 'Seguir con el móvil bloqueado' : ic('baja') + 'Descargar en YouTube Music'}</button>` : `<button class="btn ${ya ? 'ya' : 'pri'}" data-act="bajaactual" ${b ? 'disabled' : ''}>${ic(ya ? 'hecho' : 'baja')}${b ? 'Descargando…' : ya ? 'Descargada' : 'Descargar canción'}</button>`;
 }
 function pintaBaja(t) { bajaGrande(); document.querySelectorAll('#view .t').forEach(l => { if (l.dataset.id === t.id) { const x = l.querySelector('.bj'); if (x) x.outerHTML = botonBaja(t); } }); }
 function pideBajar(t) {
@@ -163,7 +163,7 @@ V.ajustes = () => { view.innerHTML = `<div class="aj"><h1>Ajustes</h1>
 ${C.usuario ? `<section><h2>Cuenta</h2><p>${e(C.usuario.email)} · correo verificado<br><span id="sinc">${sinc()}</span></p><div class="fila"><button class="btn" data-act="sincronizar">Sincronizar ahora</button><button class="btn" data-act="salir">Cerrar sesión</button><button class="btn mal" data-act="borrarcuenta">Borrar cuenta</button></div><details><summary>Privacidad</summary><p>${C.PRIVACIDAD}</p></details></section>` : ''}
 <section><h2>Descargador</h2><p>Pega un enlace y su audio se guarda en Descargadas, para oírlo sin conexión. Si es una carpeta, se guardan todos los audios que tenga dentro. Funciona con enlaces a archivos MP3, M4A, WAV, FLAC u OGG, carpetas de Google Drive y música libre de Internet Archive. No funciona con YouTube ni Spotify.</p><form class="copia" data-form="bajador"><input type="text" name="u" placeholder="https://…" aria-label="Enlace del audio o de la carpeta" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button class="btn pri">Descargar</button></form><p id="baj-m" role="status" style="margin:10px 0 0"></p></section>
 <section><h2>Que la música siga sola</h2><p>Al llegar a la última canción se añaden otras parecidas. Con el móvil bloqueado, sigue con tus MP3. Cada canción nueva de YouTube gasta una de tus búsquedas del día (unas 100).</p><button class="btn" data-act="seguir" aria-pressed="${S.settings.seguir !== false}">${S.settings.seguir !== false ? 'Activado · desactivar' : 'Desactivado · activar'}</button></section>
-<section><h2>¿Dónde prefieres la música?</h2><p>Para las canciones de YouTube. La música libre y tus MP3 siempre suenan en FRONTEALO.</p><div class="destinos">${[['youtube', 'YouTube', 'Suena aquí, con el vídeo a la vista. Se para al bloquear el móvil.'], ['music', 'YouTube Music (web)', 'Se abre en su página. La primera vez, inicia sesión allí para usar tu Premium.']].map(([k, n, d]) => `<button data-act="destino" data-d="${k}" aria-pressed="${(S.settings.destino || 'youtube') === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></section>
+<section><h2>¿Dónde prefieres la música?</h2><p>Para las canciones de YouTube. La música libre y tus MP3 siempre suenan en FRONTEALO.</p><div class="destinos">${[['youtube', 'YouTube', 'Suena aquí, con el vídeo a la vista. Se para al bloquear el móvil.'], R.esIOS ? ['music', 'YouTube Music (app)', 'Se abre en la app y, con tu Premium, sigue con el móvil bloqueado. Para poner otra, vuelve aquí.'] : ['music', 'YouTube Music (web)', 'Se abre en su página. La primera vez, inicia sesión allí para usar tu Premium.']].map(([k, n, d]) => `<button data-act="destino" data-d="${k}" aria-pressed="${(S.settings.destino || 'youtube') === k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></section>
 <section><h2>Clave de YouTube</h2><p>${F.hayClave() ? 'Hay una clave guardada en este dispositivo.' : 'Hace falta para buscar en YouTube. Es gratis.'}</p>
 <ol class="pasos"><li>Abre esta página con tu cuenta de Google, ponle un nombre al proyecto (por ejemplo, Frontealo) y pulsa «Crear».${copia('https://console.cloud.google.com/projectcreate', 1)}</li><li>Abre esta otra, comprueba que arriba sale tu proyecto y pulsa «Habilitar».${copia('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 1)}</li><li>Abre «Credenciales», pulsa «Crear credenciales» y elige «Clave de API».${copia('https://console.cloud.google.com/apis/credentials', 1)}</li><li>En las restricciones de la clave, elige «Sitios web» y añade estas dos direcciones:${copia('https://ibaifdez.github.io/*')}${copia('http://localhost:5173/*')}</li><li>En «Restricciones de API», marca solo esta y guarda:${copia('YouTube Data API v3')}</li><li>Copia la clave que te da Google (empieza por «AIza») y pégala aquí abajo. Puede tardar unos minutos en funcionar.</li></ol>
 <form data-form="clave" class="busca"><input type="password" name="k" autocomplete="off" aria-label="Clave de API de YouTube" placeholder="${F.hayClave() ? 'Pega otra para cambiarla' : 'Pega aquí tu clave'}"><button class="btn pri">Guardar</button></form>${F.hayClave() ? '<button class="btn mal" data-act="quitarclave">Quitar clave</button>' : ''}</section>
@@ -175,7 +175,7 @@ ${G.hayDrive ? `<section><h2>Tu carpeta de Google Drive</h2><p>Mete tus MP3 en l
 <section><h2>Atajos de teclado</h2><p>${ATAJOS.map(([k, n]) => `<kbd>${k}</kbd> ${n}`).join(' &nbsp; ')}</p></section>
 <section><h2>Con la pantalla apagada</h2><p>La música libre sigue sonando al bloquear el móvil o salir de la app, con controles en la pantalla de bloqueo. Los vídeos de YouTube se paran, porque YouTube no permite reproducirlos en segundo plano. Si se corta en Android, quita la restricción de batería a FRONTEALO o a Chrome.</p></section>
 <section><h2>Sobre la música</h2><p>FRONTEALO no pone anuncios ni cobra. Los vídeos usan el reproductor oficial de YouTube, que puede mostrar los suyos. Al usarlo se aplican los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">términos de YouTube</a> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacidad de Google</a>.</p></section>
-<section><h2>Versión</h2><p>FRONTEALO 26 · se actualiza sola.</p><p>Portadas y novedades: datos de <a href="https://www.deezer.com/" target="_blank" rel="noopener">Deezer</a>. Solo se le envían los títulos y los artistas de tus canciones.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
+<section><h2>Versión</h2><p>FRONTEALO 27 · se actualiza sola.</p><p>Portadas y novedades: datos de <a href="https://www.deezer.com/" target="_blank" rel="noopener">Deezer</a>. Solo se le envían los títulos y los artistas de tus canciones.</p><p>Portada de la pantera: foto «Watching» de <a href="https://commons.wikimedia.org/wiki/File:Watching_(5312049029).jpg" target="_blank" rel="noopener">Becker1999</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, recortada y pasada a blanco y negro.</p></section>
 <section><h2>Borrar todo</h2><p>Elimina tus listas, descargas, me gusta, estadísticas y clave${C.usuario ? ', también en tus otros dispositivos' : ' de este dispositivo'}.</p><button class="btn mal" data-act="borrartodo">Borrar mis datos</button></section></div>`; };
 const sinc = () => ({ bien: 'Sincronizado a las ' + new Date(C.sync.hora).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'en curso': 'Sincronizando…', 'sin red': 'Sin conexión. Se sincronizará al volver.', mal: 'No se ha podido sincronizar. Lo volveré a intentar.', grande: 'Tu biblioteca es demasiado grande para sincronizarla.' })[C.sync.estado] || '';
 const copia = (t, abre) => `<span class="copia"><input type="text" readonly value="${e(t)}" aria-label="Texto para copiar"><button type="button" class="btn" data-act="copiar">Copiar</button>${abre ? `<a class="btn" href="${e(t)}" target="_blank" rel="noopener">Abrir</a>` : ''}</span>`;
@@ -238,7 +238,22 @@ function escena() {
   document.title = t ? `${t.title} · FRONTEALO` : 'FRONTEALO'; controles(); extra(); bajaGrande(); barra(); cola(); tiempo(); marcar();
 }
 // Solo se puede abrir otra app justo después de un toque; si no lo hay, se avisa.
+// En el iPhone, desde la pantalla de inicio un enlace web se queda en una página: se llama a la app por su nombre.
+const enlaceApp = t => 'youtubemusic://watch?v=' + t.id.slice(3);
+function ofreceMusic(t, tit, txt) {
+  dialogo(tit, `<p class="mu">${txt}</p><a class="btn pri" style="display:block;text-align:center;margin-top:14px" href="${e(enlaceApp(t))}">Abrir en YouTube Music</a><p class="mu peq" style="margin-top:14px">¿No se abre? <a class="lk" href="https://apps.apple.com/app/youtube-music/id1017492454" target="_blank" rel="noopener">Instala YouTube Music</a> y entra con tu cuenta de Premium, o <a class="lk" href="https://music.youtube.com/watch?v=${enc(t.id.slice(3))}" target="_blank" rel="noopener">usa la web</a>.</p>`);
+}
+async function abreAppMusic(t) {
+  if (t.id.startsWith('im:')) {
+    // Aún no se sabe qué vídeo es: se busca, y se abre con otro toque porque el iPhone lo exige.
+    toast('Buscando la canción…'); try { t = await resolver(t); repinta(); cola(); } catch (x) { return toast(x.message); }
+    return ofreceMusic(t, e(t.title), 'Lista. Al abrirla allí seguirá sonando con el móvil bloqueado.');
+  }
+  if (navigator.userActivation && !navigator.userActivation.isActive) return toast('Pulsa reproducir para abrirla en YouTube Music');
+  location.href = enlaceApp(t); setTimeout(() => { if (!document.hidden && document.hasFocus() && !dlg.open) ofreceMusic(t, '¿No se ha abierto?', 'Prueba otra vez con este botón.'); }, 2500);
+}
 function abreMusic(t, app) {
+  if (R.esIOS) return abreAppMusic(t);
   if (navigator.userActivation && !navigator.userActivation.isActive) return toast('Pulsa reproducir para abrirla en YouTube Music');
   const a = document.createElement('a'); a.target = '_blank'; a.rel = 'noopener';
   const yt = t.id.startsWith('yt:'), v = t.id.slice(3), q = enc(t.artist + ' ' + t.title);
@@ -352,7 +367,7 @@ const A = {
   bajaactual: () => { const t = R.actual(); if (!t) return; X.descargada(t.id) ? pideQuitar(t) : pideBajar(t); },
   musicactual: () => { R.pausar(); abreMusic(R.actual(), true); },
   'm-ytm': () => { R.pausar(); abreMusic(mt.t, true); },
-  destino: b => { R.pausar(); S.settings.destino = b.dataset.d; D.guardar(); escena(); repinta(); toast(b.dataset.d === 'music' ? 'Las canciones se abrirán en la web de YouTube Music' : 'Las canciones sonarán en FRONTEALO'); },
+  destino: b => { R.pausar(); S.settings.destino = b.dataset.d; D.guardar(); escena(); repinta(); toast(b.dataset.d === 'music' ? `Las canciones se abrirán en ${R.esIOS ? 'la app' : 'la web'} de YouTube Music` : 'Las canciones sonarán en FRONTEALO'); },
   cerrardlg: () => dlg.close(), recargar: () => pinta(),
   fuente: b => { fuente = b.dataset.f; const v = $('#q').value.trim(); irBuscar(v); }, periodo: b => { periodo = b.dataset.p; repinta(); },
   masgen: async b => { b.disabled = true; try { const p = +b.dataset.p, as = await F.iaGenero(b.dataset.g, p); $('#res .grid')?.insertAdjacentHTML('beforeend', as.map(x => carta(deAlbum(x))).join('')); b.dataset.p = p + 1; b.disabled = false; if (!as.length) b.remove(); } catch (x) { b.disabled = false; toast(x.message); } },
